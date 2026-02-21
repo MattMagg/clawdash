@@ -11,7 +11,7 @@ No critical bugs or architectural drifts detected in the current state of execut
 
 ## Verification Checklist for Implementing Agent
 Before proceeding further with new feature phases, the implementing agent MUST:
-- [ ] Implement Task 13 (Command palette cron data shape)
-- [ ] Implement Task 14 (Replace duplicated cron/channel unwrapping in remaining consumers)
-- [ ] Implement Task 15 (Add capability-aware mutation gating to cron status-grid)
+- [x] Implement Task 13 (Command palette cron data shape)
+- [x] Implement Task 14 (Replace duplicated cron/channel unwrapping in remaining consumers)
+- [x] Implement Task 15 (Add capability-aware mutation gating to cron status-grid)
 - [ ] Complete the remaining Phase 3 Tasks (16-19) strictly following the UI payload structures introduced in the prior phases.
