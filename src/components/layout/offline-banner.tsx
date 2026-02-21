@@ -1,7 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { useTRPC } from "@/lib/trpc/react";
+import { useGatewayHealth } from "@/hooks/use-gateway-health";
 
 /**
  * Persistent banner shown when gateway connection is lost.
@@ -9,14 +8,7 @@ import { useTRPC } from "@/lib/trpc/react";
  * Automatically appears/disappears based on system.health query status.
  */
 export function OfflineBanner() {
-  const trpc = useTRPC();
-  const { data, error, isError } = useQuery({
-    ...trpc.system.health.queryOptions(),
-    refetchInterval: 5000,
-  });
-
-  const isOffline =
-    isError || (!data && error !== null) || data?.connected === false;
+  const { isOffline } = useGatewayHealth();
 
   if (!isOffline) return null;
 
