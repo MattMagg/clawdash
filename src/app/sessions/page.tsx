@@ -8,6 +8,7 @@ import { SessionList } from "@/components/sessions/session-list";
 import { QueryError } from "@/components/ui/query-error";
 import { SkeletonLines } from "@/components/ui/skeleton-rows";
 import { unwrapSessions } from "@/lib/gateway/unwrap";
+import { NewSessionDialog } from "@/components/sessions/new-session-dialog";
 
 function SessionsPageContent() {
   const searchParams = useSearchParams();
@@ -58,6 +59,7 @@ export default function SessionsPage() {
             All sessions across all agents
           </p>
         </div>
+        <NewSessionDialog />
       </div>
       <Suspense fallback={<SkeletonLines count={8} />}>
         <SessionsPageContent />
