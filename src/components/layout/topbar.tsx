@@ -1,8 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { useTRPC } from "@/lib/trpc/react";
-import { useQuery } from "@tanstack/react-query";
+import { useGatewayHealth } from "@/hooks/use-gateway-health";
 
 type ConnectionStatus = "connected" | "reconnecting" | "offline";
 
@@ -28,13 +27,12 @@ const statusConfig: Record<
 };
 
 export function Topbar() {
-  const trpc = useTRPC();
-  const { data, error } = useQuery(trpc.system.health.queryOptions());
+  const { health, isOffline } = useGatewayHealth();
 
   let status: ConnectionStatus;
-  if (error || data === undefined) {
+  if (isOffline || health === undefined) {
     status = "offline";
-  } else if (data.connected) {
+  } else if (health.connected) {
     status = "connected";
   } else {
     status = "reconnecting";
