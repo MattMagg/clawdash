@@ -3,10 +3,11 @@
 import { useEffect, useRef } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { normalizeContent } from "@/lib/normalize-content";
 
 interface Message {
   role: string;
-  content?: string;
+  content?: unknown;
   text?: string;
   ts?: number;
 }
@@ -39,11 +40,11 @@ export function Transcript({ messages, isLoading }: TranscriptProps) {
         {messages.map((msg, i) => {
           const isUser = msg.role === "user";
           const isSystem = msg.role === "system";
-          const content = msg.content ?? msg.text ?? "";
+          const content = normalizeContent(msg.content) || normalizeContent(msg.text);
 
           return (
             <div
-              key={i}
+              key={`${msg.role}-${msg.ts ?? i}-${i}`}
               className={cn(
                 "rounded-lg px-4 py-3 text-sm",
                 isUser && "bg-blue-950/30 border border-blue-900/40 ml-8",
