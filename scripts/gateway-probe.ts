@@ -199,7 +199,7 @@ async function testRPC() {
   for (const method of ["chat.inject", "sessions.usage"]) {
     try {
       await callRPC(method);
-    } catch (err) {
+    } catch {
       console.log(`  ${method}: Expected failure confirmed`);
     }
   }
