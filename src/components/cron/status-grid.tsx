@@ -13,21 +13,8 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { Play, Loader2 } from "lucide-react";
-
-interface CronJob {
-  id: string;
-  name: string;
-  agentId: string;
-  enabled: boolean;
-  schedule: { kind: string; expr?: string; everyMs?: number; at?: string };
-  state: {
-    lastStatus?: string | null;
-    lastRunAtMs?: number;
-    lastDurationMs?: number;
-    nextRunAtMs?: number;
-    consecutiveErrors?: number;
-  };
-}
+import { unwrapCronJobs } from "@/lib/gateway/unwrap";
+import type { CronJob } from "@/types/gateway";
 
 interface StatusGridProps {
   onSelectJob: (jobId: string) => void;
@@ -95,9 +82,7 @@ export function StatusGrid({ onSelectJob }: StatusGridProps) {
     trpc.cron.list.queryOptions({ includeDisabled: true })
   );
 
-  // Gateway returns { jobs: [...] } — unwrap and type
-  const jobs = ((cronData as { jobs?: CronJob[] })?.jobs ??
-    (Array.isArray(cronData) ? cronData : undefined)) as CronJob[] | undefined;
+  const jobs: CronJob[] | undefined = cronData ? unwrapCronJobs(cronData) : undefined;
 
   const { data: health } = useQuery(trpc.system.health.queryOptions());
   const isOffline = health?.connected === false;
