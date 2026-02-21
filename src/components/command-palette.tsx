@@ -13,6 +13,7 @@ import {
   CommandItem,
   CommandSeparator,
 } from "@/components/ui/command";
+import { unwrapCronJobs, unwrapSessions } from "@/lib/gateway/unwrap";
 
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
@@ -58,15 +59,8 @@ export function CommandPalette() {
   );
 
   const agents = agentsData?.agents ?? [];
-  const cronJobs = (cronData ?? []) as Array<{
-    id: string;
-    name: string;
-    agentId: string;
-  }>;
-  const sessions = (
-    (sessionsData as { sessions?: Array<{ key: string; label?: string; derivedTitle?: string }> })
-      ?.sessions ?? []
-  );
+  const cronJobs = unwrapCronJobs(cronData);
+  const sessions = unwrapSessions(sessionsData);
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen}>
