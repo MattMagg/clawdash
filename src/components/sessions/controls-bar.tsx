@@ -54,7 +54,8 @@ export function ControlsBar({ sessionKey }: ControlsBarProps) {
 
   const handleSend = () => {
     if (!message.trim() || !canSend) return;
-    sendMutation.mutate({ sessionKey, message: message.trim() });
+    const idempotencyKey = crypto.randomUUID();
+    sendMutation.mutate({ sessionKey, message: message.trim(), idempotencyKey });
   };
 
   const handleAbort = () => {
