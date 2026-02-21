@@ -162,6 +162,10 @@ export function StatusGrid({ onSelectJob }: StatusGridProps) {
               : job.schedule.kind === "every"
                 ? `every ${((job.schedule.everyMs ?? 0) / 60_000).toFixed(0)}m`
                 : job.schedule.at ?? "\u2014";
+          const tz =
+            job.schedule.kind === "cron"
+              ? (job.schedule.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone)
+              : null;
 
           return (
             <Card
@@ -200,6 +204,9 @@ export function StatusGrid({ onSelectJob }: StatusGridProps) {
                   <code className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-zinc-400">
                     {scheduleExpr}
                   </code>
+                  {tz && (
+                    <span className="text-[10px] text-zinc-600">{tz}</span>
+                  )}
                 </div>
 
                 {/* Stats row */}
