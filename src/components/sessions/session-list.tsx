@@ -50,6 +50,7 @@ interface SessionListProps {
   sessions: SessionRow[];
   agents: Agent[];
   isLoading?: boolean;
+  initialAgentFilter?: string;
 }
 
 const PAGE_SIZE = 50;
@@ -70,8 +71,8 @@ function formatTokens(n?: number): string {
   return String(n);
 }
 
-export function SessionList({ sessions, agents, isLoading }: SessionListProps) {
-  const [agentFilter, setAgentFilter] = useState<string>("all");
+export function SessionList({ sessions, agents, isLoading, initialAgentFilter }: SessionListProps) {
+  const [agentFilter, setAgentFilter] = useState<string>(initialAgentFilter ?? "all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
 
