@@ -283,13 +283,16 @@ export function StatusGrid({ onSelectJob }: StatusGridProps) {
                           runMutation.mutate({ id: job.id, mode: "force" });
                         }}
                       >
-                        {runMutation.isPending &&
+                        {runMutation.isSuccess &&
+                        runMutation.variables?.id === job.id ? (
+                          <span className="text-emerald-400 text-xs">Triggered</span>
+                        ) : runMutation.isPending &&
                         runMutation.variables?.id === job.id ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
                           <Play className="h-3.5 w-3.5" />
                         )}
-                        Run Now
+                        {!(runMutation.isSuccess && runMutation.variables?.id === job.id) && "Run Now"}
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent>
