@@ -109,6 +109,7 @@ export const sessionsRouter = router({
         sessionKey: z.string(),
         message: z.string(),
         label: z.string().optional(),
+        idempotencyKey: z.string(),
       })
     )
     .mutation(async ({ ctx, input }) => {

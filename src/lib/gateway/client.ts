@@ -305,6 +305,7 @@ export class GatewayClient extends EventEmitter {
     sessionKey: string;
     message: string;
     label?: string;
+    idempotencyKey: string;
   }) {
     return this.request("chat.send", params);
   }
