@@ -8,6 +8,7 @@ import { RecentAlerts } from "@/components/home/recent-alerts";
 import { ActiveSessions } from "@/components/home/active-sessions";
 import { SystemGraph } from "@/components/topology/system-graph";
 import { QueryError } from "@/components/ui/query-error";
+import { unwrapCronJobs, unwrapChannels, unwrapSessions } from "@/lib/gateway/unwrap";
 
 export default function Home() {
   const trpc = useTRPC();
@@ -27,22 +28,12 @@ export default function Home() {
   );
 
   const agents = agentsData?.agents ?? [];
-  // Gateway returns { jobs: [...] } from cron.list — unwrap
-  const cronJobs = (
-    (cronData as { jobs?: unknown[] })?.jobs ??
-    (Array.isArray(cronData) ? cronData : [])
-  ) as Array<{
-    id: string;
-    name: string;
-    agentId: string;
-    enabled: boolean;
-    state: { lastStatus?: "ok" | "error" | "timeout" };
-  }>;
+  const cronJobs = unwrapCronJobs(cronData);
 
   // Build session counts per agent
   const sessionCounts = useMemo(() => {
     const counts: Record<string, number> = {};
-    const sessions = (sessionsData as { sessions?: Array<{ origin?: { from?: string } }> })?.sessions ?? [];
+    const sessions = unwrapSessions(sessionsData);
     for (const s of sessions) {
       const from = s.origin?.from;
       if (from) {
@@ -55,10 +46,7 @@ export default function Home() {
   // Extract channels from gateway data
   const channels = useMemo(() => {
     if (!channelsData) return [];
-    const raw = channelsData as unknown as Record<string, unknown>;
-    // channels.status returns { channels: { slack: {...}, ... }, channelOrder: [...] }
-    const channelMap =
-      (raw.channels as Record<string, unknown> | undefined) ?? raw;
+    const channelMap = unwrapChannels(channelsData);
     return Object.entries(channelMap).map(([name, val]) => ({
       name,
       connected:
