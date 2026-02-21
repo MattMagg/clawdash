@@ -6,13 +6,7 @@ import { useTRPC } from "@/lib/trpc/react";
 import { SessionWorkspace } from "@/components/sessions/session-workspace";
 import { QueryError } from "@/components/ui/query-error";
 import Link from "next/link";
-
-interface Message {
-  role: string;
-  content?: string;
-  text?: string;
-  ts?: number;
-}
+import { unwrapSessions, unwrapMessages } from "@/lib/gateway/unwrap";
 
 export default function SessionWorkspacePage({
   params,
@@ -42,14 +36,9 @@ export default function SessionWorkspacePage({
   );
 
   // Find this session from the list to get metadata
-  const allSessions =
-    (listData as { sessions?: Record<string, unknown>[] })?.sessions ?? [];
-  const session = allSessions.find(
-    (s) => (s.key as string) === sessionKey
-  ) as Record<string, unknown> | undefined;
-  const messages = (
-    (historyData as { messages?: Message[] })?.messages ?? []
-  ) as Message[];
+  const allSessions = unwrapSessions(listData);
+  const session = allSessions.find((s) => s.key === sessionKey);
+  const messages = unwrapMessages(historyData);
 
   // Session not found — list loaded but key not found, and history also failed
   const listLoaded = !!listData;
@@ -100,15 +89,7 @@ export default function SessionWorkspacePage({
     );
   }
 
-  const resolvedSession = (session ?? { key: sessionKey }) as Record<
-    string,
-    unknown
-  >;
-  const title =
-    (resolvedSession.label as string) ??
-    (resolvedSession.derivedTitle as string) ??
-    (resolvedSession.displayName as string) ??
-    sessionKey;
+  const title = session?.label ?? session?.derivedTitle ?? session?.displayName ?? sessionKey;
 
   return (
     <div className="flex h-full flex-col gap-4">
@@ -120,7 +101,7 @@ export default function SessionWorkspacePage({
       </div>
       <div className="min-h-0 flex-1">
         <SessionWorkspace
-          session={resolvedSession as never}
+          session={(session ?? { key: sessionKey }) as never}
           messages={messages}
           isLoadingMessages={historyLoading}
         />
