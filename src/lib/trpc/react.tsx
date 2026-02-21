@@ -18,8 +18,7 @@ export function TRPCReactProvider({
       new QueryClient({
         defaultOptions: {
           queries: {
-            refetchInterval: 5000,
-            staleTime: 2000,
+            staleTime: 5000,
           },
         },
       })

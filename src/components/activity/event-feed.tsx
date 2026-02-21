@@ -20,9 +20,10 @@ export function EventFeed({ filters }: EventFeedProps) {
     limit: 200,
   };
 
-  const { data, isLoading } = useQuery(
-    trpc.system.activity.queryOptions(queryInput)
-  );
+  const { data, isLoading } = useQuery({
+    ...trpc.system.activity.queryOptions(queryInput),
+    refetchInterval: 5000,
+  });
 
   const events = data?.events ?? [];
 

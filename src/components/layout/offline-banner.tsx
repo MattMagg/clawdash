@@ -10,7 +10,10 @@ import { useTRPC } from "@/lib/trpc/react";
  */
 export function OfflineBanner() {
   const trpc = useTRPC();
-  const { data, error, isError } = useQuery(trpc.system.health.queryOptions());
+  const { data, error, isError } = useQuery({
+    ...trpc.system.health.queryOptions(),
+    refetchInterval: 5000,
+  });
 
   const isOffline =
     isError || (!data && error !== null) || data?.connected === false;
