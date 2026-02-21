@@ -77,17 +77,21 @@ export default function Home() {
           />
         </section>
       )}
-      {agents.length > 0 && (
-        <section>
-          <h2 className="mb-3 text-sm font-medium text-zinc-400">Topology</h2>
+      <section>
+        <h2 className="mb-3 text-sm font-medium text-zinc-400">Topology</h2>
+        {agents.length > 0 ? (
           <SystemGraph
             agents={agents}
             cronJobs={cronJobs}
             channels={channels}
             sessionCounts={sessionCounts}
           />
-        </section>
-      )}
+        ) : (
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-8 text-center text-sm text-zinc-500">
+            No agents configured
+          </div>
+        )}
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Active Sessions */}
