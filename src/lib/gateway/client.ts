@@ -111,7 +111,14 @@ export class GatewayClient extends EventEmitter {
     });
 
     this.ws.on("message", (data) => {
-      const frame = JSON.parse(data.toString());
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      let frame: any;
+      try {
+        frame = JSON.parse(data.toString());
+      } catch (e) {
+        console.error("[claw-dash] Malformed gateway frame, skipping:", (e as Error).message);
+        return;
+      }
 
       if (frame.type === "res") {
         const res = frame as ResponseFrame;
@@ -181,6 +188,7 @@ export class GatewayClient extends EventEmitter {
     });
 
     this.ws.on("error", (err) => {
+      this.rejectAllPending("WebSocket error");
       this.emit("error", err);
     });
   }
@@ -345,11 +353,17 @@ export class GatewayClient extends EventEmitter {
 
   private scheduleReconnect(): void {
     if (this.reconnectTimer) return;
+    // Add 10-20% jitter to prevent thundering herd
+    const jitter = this.backoffMs * (0.1 + Math.random() * 0.1);
+    const delay = this.backoffMs + jitter;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      this.ws = null;
+      if (this.ws) {
+        this.ws.removeAllListeners();
+        this.ws = null;
+      }
       this.connect();
-    }, this.backoffMs);
+    }, delay);
 
     // Exponential backoff: 1s -> 2s -> 4s -> 8s -> ... -> 30s max
     this.backoffMs = Math.min(this.backoffMs * 2, MAX_BACKOFF_MS);

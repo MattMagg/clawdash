@@ -30,8 +30,8 @@ function resolveToken(): string {
       }
       return value;
     }
-  } catch {
-    /* fall through */
+  } catch (err) {
+    console.warn("[claw-dash] Failed to read gateway token from ~/.openclaw/.env:", (err as Error).message);
   }
   return "";
 }
