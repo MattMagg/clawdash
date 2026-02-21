@@ -17,4 +17,13 @@ export const agentsRouter = router({
     .query(async ({ ctx, input }) => {
       return ctx.gateway.skillsStatus(input ?? undefined);
     }),
+
+  files: publicProcedure
+    .input(z.object({ agentId: z.string() }))
+    .query(async ({ ctx, input }) => {
+      if (!ctx.gateway.hasMethod("agents.files")) {
+        return { files: [] };
+      }
+      return ctx.gateway.agentFiles(input);
+    }),
 });

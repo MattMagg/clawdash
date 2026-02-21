@@ -350,6 +350,10 @@ export class GatewayClient extends EventEmitter {
     return this.request("skills.status", params);
   }
 
+  async agentFiles(params: { agentId: string }) {
+    return this.request("agents.files", params);
+  }
+
   // sessions.usage does NOT exist. Compute from sessions.list metadata.
 
   private scheduleReconnect(): void {
