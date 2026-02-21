@@ -1,29 +1,292 @@
-# Claw Dash Implementation Plan
+# Claw Dash Implementation Plan (v2 — Post-Review)
 
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
 **Goal:** Build a local web dashboard for OpenClaw providing real-time system topology, session orchestration, cron management, and full command center capabilities.
 
-**Architecture:** Next.js custom server connects to OpenClaw gateway WebSocket (ws://127.0.0.1:18789) as single data source. tRPC API layer serves the React frontend. SQLite stores historical snapshots for trends. Real-time events push via tRPC WebSocket subscriptions.
+**Architecture:** Next.js custom server connects to OpenClaw gateway WebSocket (`ws://127.0.0.1:18789`) as single data source. tRPC API layer (HTTP batch) serves the React frontend with polling-based live updates. SQLite stores historical snapshots for trends (deferred to Phase 4).
 
 **Tech Stack:** Next.js (latest), tRPC v11, Drizzle ORM + better-sqlite3, shadcn/ui + Tailwind CSS, @xyflow/react, Tanstack Query, Zod
 
 **Reference:**
 - OpenClaw source: `/Users/matthewmaggio/openclaw/`
 - Gateway protocol: `/Users/matthewmaggio/openclaw/src/gateway/protocol/schema/`
+- Gateway methods: `/Users/matthewmaggio/openclaw/src/gateway/server-methods-list.ts`
 - Runtime data: `/Users/matthewmaggio/.openclaw/`
 - Design doc: `/Users/matthewmaggio/claw-dash/docs/plans/2026-02-21-claw-dash-design.md`
 
-**Gateway Protocol Version:** 3 (95 RPC methods, 19 event types)
+**Gateway Protocol Version:** 3 (91 base RPC methods + dynamic plugin methods, 19 event types)
+
+**Transport Strategy (MVP):** HTTP batch polling via tRPC + Tanstack Query `refetchInterval`. tRPC WebSocket subscriptions are a Phase 5+ enhancement — not used in MVP.
+
+**Review corrections applied:** Handshake contract, client mode/role enums, method naming (dot notation), missing method removal (`chat.inject`, `sessions.usage`), event naming, implementation reordering (UI before DB).
 
 ---
 
-## Phase 1: Project Scaffold & Gateway Client
+## Phase 1: Gateway Connectivity Proof
+
+### Task 0: Validate Gateway Handshake
+
+**Files:**
+- Create: `scripts/gateway-probe.ts`
+
+**Purpose:** Prove we can connect, authenticate, and call RPC methods against the live gateway before writing any Next.js code. This is the single highest-risk item — if this fails, nothing else works.
+
+**Step 1: Write the probe script**
+
+Create: `scripts/gateway-probe.ts`
+
+```typescript
+/**
+ * Gateway connectivity probe — validates handshake, auth, and basic RPC.
+ * Run: npx tsx scripts/gateway-probe.ts
+ *
+ * Requires OPENCLAW_GATEWAY_TOKEN env var or reads from ~/.openclaw/.env
+ */
+import WebSocket from "ws";
+import { randomUUID } from "crypto";
+import { readFileSync } from "fs";
+import { join } from "path";
+
+// --- Token resolution ---
+function resolveToken(): string {
+  if (process.env.OPENCLAW_GATEWAY_TOKEN) {
+    return process.env.OPENCLAW_GATEWAY_TOKEN;
+  }
+  try {
+    const envPath = join(process.env.HOME || "", ".openclaw", ".env");
+    const envFile = readFileSync(envPath, "utf8");
+    for (const line of envFile.split("\n")) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith("GATEWAY_AUTH_TOKEN=")) {
+        // Handle both quoted and unquoted values
+        let value = trimmed.slice("GATEWAY_AUTH_TOKEN=".length);
+        if ((value.startsWith('"') && value.endsWith('"')) ||
+            (value.startsWith("'") && value.endsWith("'"))) {
+          value = value.slice(1, -1);
+        }
+        return value;
+      }
+    }
+  } catch { /* fall through */ }
+  throw new Error("No gateway token found. Set OPENCLAW_GATEWAY_TOKEN or check ~/.openclaw/.env");
+}
+
+const GATEWAY_URL = process.env.OPENCLAW_GATEWAY_URL || "ws://127.0.0.1:18789";
+const TOKEN = resolveToken();
+
+console.log(`[probe] Connecting to ${GATEWAY_URL}...`);
+
+const ws = new WebSocket(GATEWAY_URL);
+let connectReqId: string;
+
+ws.on("open", () => {
+  console.log("[probe] WebSocket open. Sending connect handshake...");
+
+  // CRITICAL: Gateway requires a RequestFrame with method "connect",
+  // NOT raw ConnectParams. See message-handler.ts:255-261.
+  connectReqId = randomUUID();
+  const frame = {
+    type: "req",
+    id: connectReqId,
+    method: "connect",
+    params: {
+      minProtocol: 3,
+      maxProtocol: 3,
+      client: {
+        id: `claw-dash-probe-${randomUUID().slice(0, 8)}`,
+        displayName: "Claw Dash Probe",
+        version: "0.1.0",
+        platform: process.platform,
+        // CRITICAL: "dashboard" is NOT a valid mode.
+        // Valid modes: webchat, cli, ui, backend, node, probe, test
+        // See client-info.ts:22-30
+        mode: "probe",
+      },
+      auth: { token: TOKEN },
+      // CRITICAL: Valid roles are "operator" and "node" only.
+      // "admin" does NOT exist. See message-handler.ts:341-342
+      role: "operator",
+    },
+  };
+
+  ws.send(JSON.stringify(frame));
+});
+
+ws.on("message", (data) => {
+  const frame = JSON.parse(data.toString());
+
+  // The connect response is a ResponseFrame, not a standalone "hello-ok" frame.
+  // hello-ok payload is inside res.payload. See message-handler.ts:922
+  if (frame.type === "res" && frame.id === connectReqId) {
+    if (!frame.ok) {
+      console.error("[probe] HANDSHAKE FAILED:", frame.error);
+      ws.close();
+      process.exit(1);
+    }
+
+    const hello = frame.payload;
+    console.log("[probe] HANDSHAKE OK");
+    console.log(`  Protocol: ${hello.protocol}`);
+    console.log(`  Server: ${hello.server.version} (${hello.server.connId})`);
+    console.log(`  Methods: ${hello.features.methods.length}`);
+    console.log(`  Events: ${hello.features.events.length}`);
+    console.log(`  Uptime: ${Math.round(hello.snapshot.uptimeMs / 1000)}s`);
+    console.log(`  Auth mode: ${hello.snapshot.authMode || "unknown"}`);
+
+    // Log available methods for reference
+    console.log("\n[probe] Available methods:");
+    for (const m of hello.features.methods.sort()) {
+      console.log(`  ${m}`);
+    }
+
+    console.log("\n[probe] Available events:");
+    for (const e of hello.features.events.sort()) {
+      console.log(`  ${e}`);
+    }
+
+    // Now test a basic RPC call
+    testRPC();
+    return;
+  }
+
+  if (frame.type === "res") {
+    handleRPCResponse(frame);
+    return;
+  }
+
+  if (frame.type === "event") {
+    console.log(`[probe] Event: ${frame.event}`);
+    return;
+  }
+});
+
+// --- RPC test ---
+const pendingRPCs = new Map<string, { method: string; resolve: (v: unknown) => void }>();
+
+function callRPC(method: string, params?: unknown): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const id = randomUUID();
+    pendingRPCs.set(id, { method, resolve });
+    // All methods use DOT notation: agents.list, cron.list, etc.
+    ws.send(JSON.stringify({ type: "req", id, method, params }));
+    setTimeout(() => {
+      if (pendingRPCs.has(id)) {
+        pendingRPCs.delete(id);
+        reject(new Error(`RPC ${method} timed out`));
+      }
+    }, 10000);
+  });
+}
+
+function handleRPCResponse(frame: { id: string; ok: boolean; payload?: unknown; error?: unknown }) {
+  const pending = pendingRPCs.get(frame.id);
+  if (!pending) return;
+  pendingRPCs.delete(frame.id);
+
+  if (frame.ok) {
+    console.log(`[probe] RPC ${pending.method}: OK`);
+    pending.resolve(frame.payload);
+  } else {
+    console.error(`[probe] RPC ${pending.method}: FAILED`, frame.error);
+    pending.resolve(null);
+  }
+}
+
+async function testRPC() {
+  console.log("\n[probe] Testing RPC methods...\n");
+
+  // Test core methods the dashboard needs
+  const tests = [
+    "agents.list",
+    "sessions.list",
+    "cron.list",
+    "health",
+    "channels.status",
+    "models.list",
+    "config.get",
+    "chat.history",    // Needs params, will fail gracefully
+    "skills.status",
+    "exec.approvals.get",
+    "logs.tail",
+  ];
+
+  for (const method of tests) {
+    try {
+      const result = await callRPC(method);
+      if (result) {
+        const preview = JSON.stringify(result).slice(0, 120);
+        console.log(`  → ${preview}...`);
+      }
+    } catch (err) {
+      console.error(`  → Error: ${err}`);
+    }
+    console.log();
+  }
+
+  // Test methods that DON'T exist (verify they fail gracefully)
+  console.log("[probe] Testing non-existent methods (should fail)...\n");
+  for (const method of ["chat.inject", "sessions.usage"]) {
+    try {
+      await callRPC(method);
+    } catch (err) {
+      console.log(`  ${method}: Expected failure confirmed`);
+    }
+  }
+
+  console.log("\n[probe] All tests complete. Closing connection.");
+  ws.close();
+  process.exit(0);
+}
+
+ws.on("close", (code, reason) => {
+  console.log(`[probe] Connection closed: ${code} ${reason.toString()}`);
+});
+
+ws.on("error", (err) => {
+  console.error(`[probe] Connection error:`, err.message);
+  process.exit(1);
+});
+```
+
+**Step 2: Install minimal deps and run the probe**
+
+```bash
+cd /Users/matthewmaggio/claw-dash
+npm init -y
+npm install ws
+npm install -D tsx @types/ws @types/node typescript
+npx tsx scripts/gateway-probe.ts
+```
+
+**Expected output:**
+- `HANDSHAKE OK` with protocol 3
+- List of available methods (91+ base methods, dot notation)
+- List of available events (19 events)
+- `agents.list` returns agent array
+- `sessions.list` returns session array
+- `cron.list` returns cron jobs
+- `chat.inject` and `sessions.usage` return errors (confirming they don't exist)
+
+**Pass criteria:**
+1. Handshake succeeds with `mode: "probe"` and `role: "operator"`
+2. At least `agents.list`, `sessions.list`, `cron.list`, `health` return OK
+3. Method/event counts logged match expectations
+
+**Step 3: Commit**
+
+```bash
+git add scripts/ package.json package-lock.json && git commit -m "feat: gateway connectivity probe — validates handshake and RPC access"
+```
+
+---
+
+## Phase 2: Project Scaffold & Gateway Client
 
 ### Task 1: Scaffold Next.js Project
 
 **Files:**
-- Create: `package.json`, `tsconfig.json`, `next.config.ts`, `.gitignore`, `.env.local`
+- Create: `package.json` (update), `tsconfig.json`, `next.config.ts`, `.gitignore`, `.env.local`
 
 **Step 1: Initialize Next.js project**
 
@@ -37,24 +300,22 @@ Accept defaults. This creates the base Next.js project with App Router and Tailw
 **Step 2: Install core dependencies**
 
 ```bash
-npm install @trpc/server @trpc/client @trpc/tanstack-react-query @tanstack/react-query zod ws better-sqlite3 drizzle-orm @xyflow/react
-npm install -D @types/ws @types/better-sqlite3 drizzle-kit
+npm install @trpc/server @trpc/client @trpc/tanstack-react-query @tanstack/react-query zod ws @xyflow/react
+npm install -D @types/ws tsx
 ```
+
+Note: `better-sqlite3`, `drizzle-orm`, and `drizzle-kit` are deferred to Phase 4 (SQLite).
 
 **Step 3: Create .env.local with gateway config**
 
 Create: `.env.local`
 ```
 OPENCLAW_GATEWAY_URL=ws://127.0.0.1:18789
-OPENCLAW_GATEWAY_TOKEN=<read from ~/.openclaw/.env GATEWAY_AUTH_TOKEN>
-OPENCLAW_STATE_DIR=/Users/matthewmaggio/.openclaw
+OPENCLAW_GATEWAY_TOKEN=<paste token from probe output or ~/.openclaw/.env>
 CLAW_DASH_PORT=3939
 ```
 
-Read the actual token:
-```bash
-grep GATEWAY_AUTH_TOKEN ~/.openclaw/.env | cut -d= -f2
-```
+Token resolution: Reuse the robust `resolveToken()` pattern from the probe script in the gateway client, rather than brittle `grep | cut` shell commands.
 
 **Step 4: Commit**
 
@@ -69,7 +330,7 @@ git add -A && git commit -m "feat: scaffold Next.js project with dependencies"
 **Files:**
 - Create: `src/lib/gateway/client.ts`
 - Create: `src/lib/gateway/types.ts`
-- Create: `src/lib/gateway/protocol.ts`
+- Create: `src/lib/gateway/index.ts`
 
 **Step 1: Define gateway protocol types**
 
@@ -77,7 +338,18 @@ Create: `src/lib/gateway/types.ts`
 
 ```typescript
 // Gateway WebSocket Protocol Types (Protocol Version 3)
-// Extracted from OpenClaw source: /Users/matthewmaggio/openclaw/src/gateway/protocol/schema/
+// Source of truth: /Users/matthewmaggio/openclaw/src/gateway/protocol/schema/
+// Method list: /Users/matthewmaggio/openclaw/src/gateway/server-methods-list.ts
+
+// --- Valid enums from OpenClaw source ---
+
+// client-info.ts:22-30
+export type GatewayClientMode = "webchat" | "cli" | "ui" | "backend" | "node" | "probe" | "test";
+
+// message-handler.ts:341-342
+export type GatewayRole = "operator" | "node";
+
+// --- Frame types ---
 
 export interface ConnectParams {
   minProtocol: number;
@@ -89,7 +361,7 @@ export interface ConnectParams {
     platform: string;
     deviceFamily?: string;
     modelIdentifier?: string;
-    mode: string;
+    mode: GatewayClientMode;
     instanceId?: string;
   };
   caps?: string[];
@@ -97,12 +369,13 @@ export interface ConnectParams {
     token?: string;
     password?: string;
   };
-  role?: string;
+  role?: GatewayRole;
+  // Note: Scopes may be cleared for non-device-bound connections.
+  // See message-handler.ts:482-492. Don't rely on wildcard scopes.
   scopes?: string[];
 }
 
-export interface HelloOk {
-  type: "hello-ok";
+export interface HelloOkPayload {
   protocol: number;
   server: {
     version: string;
@@ -293,6 +566,8 @@ export interface CronRunLogEntry {
   nextRunAtMs?: number;
 }
 
+// Gateway events use dot notation throughout.
+// See events.ts — e.g., GATEWAY_EVENT_UPDATE_AVAILABLE = "update.available"
 export type GatewayEvent =
   | { event: "tick"; payload: { ts: number } }
   | { event: "health"; payload: unknown }
@@ -303,7 +578,7 @@ export type GatewayEvent =
   | { event: "shutdown"; payload: { reason: string; restartExpectedMs?: number } }
   | { event: "exec.approval.requested"; payload: unknown }
   | { event: "exec.approval.resolved"; payload: unknown }
-  | { event: "update-available"; payload: { currentVersion: string; latestVersion: string; channel: string } }
+  | { event: "update.available"; payload: { currentVersion: string; latestVersion: string; channel: string } }
   | { event: string; payload: unknown };
 
 export interface ChatEvent {
@@ -336,12 +611,14 @@ import { randomUUID } from "crypto";
 import { EventEmitter } from "events";
 import type {
   ConnectParams,
-  HelloOk,
+  HelloOkPayload,
   RequestFrame,
   ResponseFrame,
   EventFrame,
   Snapshot,
   GatewayEvent,
+  CronJob,
+  CronRunLogEntry,
 } from "./types";
 
 interface PendingRequest {
@@ -353,10 +630,11 @@ interface PendingRequest {
 export class GatewayClient extends EventEmitter {
   private ws: WebSocket | null = null;
   private pending = new Map<string, PendingRequest>();
-  private snapshot: Snapshot | null = null;
-  private serverInfo: HelloOk["server"] | null = null;
+  private helloPayload: HelloOkPayload | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private connected = false;
+  private connectReqId: string | null = null;
+  private availableMethods: Set<string> = new Set();
 
   constructor(
     private url: string,
@@ -370,12 +648,25 @@ export class GatewayClient extends EventEmitter {
     return this.connected;
   }
 
-  get currentSnapshot() {
-    return this.snapshot;
+  get currentSnapshot(): Snapshot | null {
+    return this.helloPayload?.snapshot ?? null;
   }
 
   get server() {
-    return this.serverInfo;
+    return this.helloPayload?.server ?? null;
+  }
+
+  get methods(): string[] {
+    return this.helloPayload?.features.methods ?? [];
+  }
+
+  get events(): string[] {
+    return this.helloPayload?.features.events ?? [];
+  }
+
+  /** Check if a method is available before calling it */
+  hasMethod(method: string): boolean {
+    return this.availableMethods.has(method);
   }
 
   connect(): void {
@@ -384,42 +675,63 @@ export class GatewayClient extends EventEmitter {
     this.ws = new WebSocket(this.url);
 
     this.ws.on("open", () => {
-      const params: ConnectParams = {
+      // CRITICAL: Handshake MUST be a RequestFrame with method "connect".
+      // Raw ConnectParams will be rejected with 1008 invalid handshake.
+      // Source: message-handler.ts:255-261
+      this.connectReqId = randomUUID();
+
+      const connectParams: ConnectParams = {
         minProtocol: 3,
         maxProtocol: 3,
         client: {
           id: `claw-dash-${randomUUID().slice(0, 8)}`,
           displayName: "Claw Dash",
           version: "0.1.0",
-          platform: "darwin",
-          mode: "dashboard",
+          platform: process.platform,
+          // Valid modes: webchat, cli, ui, backend, node, probe, test
+          // Source: client-info.ts:22-30
+          mode: "backend",
         },
         auth: { token: this.token },
-        role: "admin",
-        scopes: ["*"],
+        // Valid roles: "operator" | "node" only. "admin" does NOT exist.
+        // Source: message-handler.ts:341-342
+        role: "operator",
       };
-      this.ws!.send(JSON.stringify(params));
+
+      const frame: RequestFrame = {
+        type: "req",
+        id: this.connectReqId,
+        method: "connect",
+        params: connectParams,
+      };
+
+      this.ws!.send(JSON.stringify(frame));
     });
 
     this.ws.on("message", (data) => {
       const frame = JSON.parse(data.toString());
 
-      if (frame.type === "hello-ok") {
-        const hello = frame as HelloOk;
-        this.snapshot = hello.snapshot;
-        this.serverInfo = hello.server;
-        this.connected = true;
-        this.emit("connected", hello);
-        return;
-      }
-
-      if (frame.type === "hello-error") {
-        this.emit("error", new Error(`Gateway rejected: ${frame.error?.message || "unknown"}`));
-        return;
-      }
-
       if (frame.type === "res") {
         const res = frame as ResponseFrame;
+
+        // Handle the connect response specially — hello-ok is in res.payload.
+        // Source: message-handler.ts:922
+        if (res.id === this.connectReqId) {
+          this.connectReqId = null;
+          if (res.ok && res.payload) {
+            this.helloPayload = res.payload as HelloOkPayload;
+            this.availableMethods = new Set(this.helloPayload.features.methods);
+            this.connected = true;
+            this.emit("connected", this.helloPayload);
+          } else {
+            this.emit("error", new Error(
+              `Gateway handshake failed: ${res.error?.message || "unknown"}`
+            ));
+          }
+          return;
+        }
+
+        // Handle normal RPC responses
         const pending = this.pending.get(res.id);
         if (pending) {
           this.pending.delete(res.id);
@@ -438,11 +750,8 @@ export class GatewayClient extends EventEmitter {
         this.emit("event", { event: event.event, payload: event.payload } as GatewayEvent);
         this.emit(`event:${event.event}`, event.payload);
 
-        // Update state versions
-        if (event.stateVersion) {
-          if (this.snapshot) {
-            this.snapshot.stateVersion = event.stateVersion;
-          }
+        if (event.stateVersion && this.helloPayload) {
+          this.helloPayload.snapshot.stateVersion = event.stateVersion;
         }
         return;
       }
@@ -450,6 +759,7 @@ export class GatewayClient extends EventEmitter {
 
     this.ws.on("close", () => {
       this.connected = false;
+      this.connectReqId = null;
       this.rejectAllPending("Connection closed");
       this.emit("disconnected");
       this.scheduleReconnect();
@@ -478,6 +788,7 @@ export class GatewayClient extends EventEmitter {
     }
 
     const id = randomUUID();
+    // All methods use DOT notation: agents.list, cron.list, etc.
     const frame: RequestFrame = { type: "req", id, method, params };
 
     return new Promise<T>((resolve, reject) => {
@@ -496,7 +807,8 @@ export class GatewayClient extends EventEmitter {
     });
   }
 
-  // --- Convenience methods for common RPC calls ---
+  // --- Convenience methods for verified gateway RPC calls ---
+  // Only methods confirmed to exist in server-methods-list.ts are included.
 
   async agentsList() {
     return this.request<{
@@ -551,8 +863,11 @@ export class GatewayClient extends EventEmitter {
     return this.request("config.get");
   }
 
-  async chatInject(params: { sessionKey: string; message: string; label?: string }) {
-    return this.request("chat.inject", params);
+  // chat.send is the available method. chat.inject does NOT exist in the
+  // gateway method list (schema exists but is not wired up).
+  // Source: server-methods-list.ts:92-94
+  async chatSend(params: { sessionKey: string; message: string; label?: string }) {
+    return this.request("chat.send", params);
   }
 
   async chatAbort(params: { sessionKey: string; runId?: string }) {
@@ -591,9 +906,9 @@ export class GatewayClient extends EventEmitter {
     return this.request("skills.status", params);
   }
 
-  async sessionsUsage(params?: { startDate?: string; endDate?: string; limit?: number }) {
-    return this.request("sessions.usage", params);
-  }
+  // sessions.usage does NOT exist. Compute token usage client-side by
+  // aggregating inputTokens/outputTokens from sessions.list results.
+  // Source: server-methods-list.ts:51-56
 
   private scheduleReconnect(): void {
     if (this.reconnectTimer) return;
@@ -605,16 +920,13 @@ export class GatewayClient extends EventEmitter {
   }
 
   private rejectAllPending(reason: string): void {
-    for (const [id, pending] of this.pending) {
+    for (const [, pending] of this.pending) {
       clearTimeout(pending.timer);
       pending.reject(new Error(reason));
     }
     this.pending.clear();
   }
 }
-
-// Import type needed by convenience methods
-import type { CronJob, CronRunLogEntry } from "./types";
 ```
 
 **Step 3: Create singleton gateway instance**
@@ -623,13 +935,38 @@ Create: `src/lib/gateway/index.ts`
 
 ```typescript
 import { GatewayClient } from "./client";
+import { readFileSync } from "fs";
+import { join } from "path";
 
 let gateway: GatewayClient | null = null;
+
+/** Resolve token robustly — handles quoted/unquoted values in .env */
+function resolveToken(): string {
+  if (process.env.OPENCLAW_GATEWAY_TOKEN) {
+    return process.env.OPENCLAW_GATEWAY_TOKEN;
+  }
+  try {
+    const envPath = join(process.env.HOME || "", ".openclaw", ".env");
+    const envFile = readFileSync(envPath, "utf8");
+    for (const line of envFile.split("\n")) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith("GATEWAY_AUTH_TOKEN=")) {
+        let value = trimmed.slice("GATEWAY_AUTH_TOKEN=".length);
+        if ((value.startsWith('"') && value.endsWith('"')) ||
+            (value.startsWith("'") && value.endsWith("'"))) {
+          value = value.slice(1, -1);
+        }
+        return value;
+      }
+    }
+  } catch { /* fall through */ }
+  return "";
+}
 
 export function getGateway(): GatewayClient {
   if (!gateway) {
     const url = process.env.OPENCLAW_GATEWAY_URL || "ws://127.0.0.1:18789";
-    const token = process.env.OPENCLAW_GATEWAY_TOKEN || "";
+    const token = resolveToken();
     gateway = new GatewayClient(url, token);
     gateway.connect();
   }
@@ -646,13 +983,31 @@ Create: `src/lib/gateway/__tests__/client.test.ts`
 
 ```typescript
 import { GatewayClient } from "../client";
+import { readFileSync } from "fs";
+import { join } from "path";
+
+function resolveToken(): string {
+  if (process.env.OPENCLAW_GATEWAY_TOKEN) return process.env.OPENCLAW_GATEWAY_TOKEN;
+  try {
+    const envFile = readFileSync(join(process.env.HOME || "", ".openclaw", ".env"), "utf8");
+    for (const line of envFile.split("\n")) {
+      if (line.trim().startsWith("GATEWAY_AUTH_TOKEN=")) {
+        let v = line.trim().slice("GATEWAY_AUTH_TOKEN=".length);
+        if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'")))
+          v = v.slice(1, -1);
+        return v;
+      }
+    }
+  } catch {}
+  return "";
+}
 
 // Integration test — requires running OpenClaw gateway
 describe("GatewayClient", () => {
   const url = process.env.OPENCLAW_GATEWAY_URL || "ws://127.0.0.1:18789";
-  const token = process.env.OPENCLAW_GATEWAY_TOKEN || "";
+  const token = resolveToken();
 
-  it("connects to gateway and receives snapshot", async () => {
+  it("connects to gateway and receives hello payload", async () => {
     const client = new GatewayClient(url, token);
     const hello = await new Promise<any>((resolve, reject) => {
       client.on("connected", resolve);
@@ -665,6 +1020,7 @@ describe("GatewayClient", () => {
     expect(hello.snapshot).toBeDefined();
     expect(hello.snapshot.presence).toBeDefined();
     expect(hello.server.version).toBeDefined();
+    expect(hello.features.methods.length).toBeGreaterThan(80);
     client.disconnect();
   });
 
@@ -682,13 +1038,34 @@ describe("GatewayClient", () => {
     expect(result.agents.length).toBeGreaterThan(0);
     client.disconnect();
   });
+
+  it("exposes available methods for capability checking", async () => {
+    const client = new GatewayClient(url, token);
+    await new Promise<void>((resolve, reject) => {
+      client.on("connected", () => resolve());
+      client.on("error", reject);
+      client.connect();
+      setTimeout(() => reject(new Error("timeout")), 5000);
+    });
+
+    // Verified to exist
+    expect(client.hasMethod("agents.list")).toBe(true);
+    expect(client.hasMethod("sessions.list")).toBe(true);
+    expect(client.hasMethod("chat.send")).toBe(true);
+
+    // Verified to NOT exist
+    expect(client.hasMethod("chat.inject")).toBe(false);
+    expect(client.hasMethod("sessions.usage")).toBe(false);
+
+    client.disconnect();
+  });
 });
 ```
 
 **Step 5: Run test to verify gateway connection works**
 
 ```bash
-OPENCLAW_GATEWAY_TOKEN=$(grep GATEWAY_AUTH_TOKEN ~/.openclaw/.env | cut -d= -f2) npx jest src/lib/gateway/__tests__/client.test.ts --passWithNoTests
+cd /Users/matthewmaggio/claw-dash && npx jest src/lib/gateway/__tests__/client.test.ts --passWithNoTests
 ```
 
 Expected: PASS (if gateway is running)
@@ -696,7 +1073,7 @@ Expected: PASS (if gateway is running)
 **Step 6: Commit**
 
 ```bash
-git add src/lib/gateway/ && git commit -m "feat: gateway WebSocket client with type-safe RPC"
+git add src/lib/gateway/ && git commit -m "feat: gateway WebSocket client with correct handshake and type-safe RPC"
 ```
 
 ---
@@ -736,11 +1113,11 @@ app.prepare().then(() => {
     console.log("[claw-dash] Gateway disconnected, will reconnect...");
   });
 
-  gateway.on("error", (err) => {
+  gateway.on("error", (err: Error) => {
     console.error("[claw-dash] Gateway error:", err.message);
   });
 
-  gateway.on("event", (evt) => {
+  gateway.on("event", (evt: { event: string }) => {
     if (evt.event !== "tick") {
       console.log(`[claw-dash] Event: ${evt.event}`);
     }
@@ -766,14 +1143,10 @@ Modify: `package.json` — replace scripts:
   "scripts": {
     "dev": "NODE_ENV=development tsx server.ts",
     "build": "next build",
-    "start": "NODE_ENV=production node server.js"
+    "start": "NODE_ENV=production node server.js",
+    "probe": "tsx scripts/gateway-probe.ts"
   }
 }
-```
-
-Install tsx for TypeScript server execution:
-```bash
-cd /Users/matthewmaggio/claw-dash && npm install -D tsx
 ```
 
 **Step 3: Test the server starts and connects**
@@ -792,127 +1165,9 @@ git add server.ts package.json && git commit -m "feat: custom server with gatewa
 
 ---
 
-## Phase 2: Database & tRPC API
+## Phase 3: tRPC API & UI Shell
 
-### Task 4: SQLite Schema with Drizzle
-
-**Files:**
-- Create: `src/lib/db/schema.ts`
-- Create: `src/lib/db/index.ts`
-- Create: `drizzle.config.ts`
-
-**Step 1: Define SQLite schema**
-
-Create: `src/lib/db/schema.ts`
-
-```typescript
-import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core";
-
-// Historical cron run snapshots
-export const cronRuns = sqliteTable("cron_runs", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  jobId: text("job_id").notNull(),
-  jobName: text("job_name").notNull(),
-  agentId: text("agent_id").notNull(),
-  status: text("status"), // ok | error | timeout
-  error: text("error"),
-  durationMs: integer("duration_ms"),
-  runAtMs: integer("run_at_ms").notNull(),
-  recordedAt: integer("recorded_at").notNull().$defaultFn(() => Date.now()),
-});
-
-// Periodic health snapshots
-export const healthSnapshots = sqliteTable("health_snapshots", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  uptimeMs: integer("uptime_ms"),
-  agentCount: integer("agent_count"),
-  sessionCount: integer("session_count"),
-  cronJobsOk: integer("cron_jobs_ok"),
-  cronJobsError: integer("cron_jobs_error"),
-  gatewayVersion: text("gateway_version"),
-  raw: text("raw"), // JSON blob for full snapshot
-  recordedAt: integer("recorded_at").notNull().$defaultFn(() => Date.now()),
-});
-
-// Session token usage over time
-export const tokenUsage = sqliteTable("token_usage", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  agentId: text("agent_id").notNull(),
-  sessionKey: text("session_key"),
-  inputTokens: integer("input_tokens"),
-  outputTokens: integer("output_tokens"),
-  cacheRead: integer("cache_read"),
-  cacheWrite: integer("cache_write"),
-  model: text("model"),
-  recordedAt: integer("recorded_at").notNull().$defaultFn(() => Date.now()),
-});
-
-// Activity stream events
-export const activityEvents = sqliteTable("activity_events", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  eventType: text("event_type").notNull(), // cron_run | alert | session_start | orchestration | etc
-  agentId: text("agent_id"),
-  severity: text("severity"), // info | warning | critical
-  title: text("title").notNull(),
-  detail: text("detail"),
-  metadata: text("metadata"), // JSON blob
-  recordedAt: integer("recorded_at").notNull().$defaultFn(() => Date.now()),
-});
-```
-
-**Step 2: Initialize Drizzle + SQLite**
-
-Create: `src/lib/db/index.ts`
-
-```typescript
-import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import * as schema from "./schema";
-import path from "path";
-
-const DB_PATH = path.join(process.env.OPENCLAW_STATE_DIR || "/Users/matthewmaggio/.openclaw", "claw-dash.db");
-
-const sqlite = new Database(DB_PATH);
-sqlite.pragma("journal_mode = WAL");
-sqlite.pragma("foreign_keys = ON");
-
-export const db = drizzle(sqlite, { schema });
-export { schema };
-```
-
-Create: `drizzle.config.ts`
-
-```typescript
-import type { Config } from "drizzle-kit";
-
-export default {
-  schema: "./src/lib/db/schema.ts",
-  out: "./drizzle",
-  dialect: "sqlite",
-  dbCredentials: {
-    url: process.env.OPENCLAW_STATE_DIR
-      ? `${process.env.OPENCLAW_STATE_DIR}/claw-dash.db`
-      : "/Users/matthewmaggio/.openclaw/claw-dash.db",
-  },
-} satisfies Config;
-```
-
-**Step 3: Generate and run initial migration**
-
-```bash
-npx drizzle-kit generate
-npx drizzle-kit push
-```
-
-**Step 4: Commit**
-
-```bash
-git add src/lib/db/ drizzle.config.ts drizzle/ && git commit -m "feat: SQLite schema for historical data (cron runs, health, tokens, activity)"
-```
-
----
-
-### Task 5: tRPC Router
+### Task 4: tRPC Router
 
 **Files:**
 - Create: `src/server/trpc.ts`
@@ -930,12 +1185,10 @@ Create: `src/server/trpc.ts`
 ```typescript
 import { initTRPC } from "@trpc/server";
 import { getGateway } from "@/lib/gateway";
-import { db } from "@/lib/db";
 
 export const createTRPCContext = () => {
   return {
     gateway: getGateway(),
-    db,
   };
 };
 
@@ -944,6 +1197,8 @@ const t = initTRPC.context<ReturnType<typeof createTRPCContext>>().create();
 export const router = t.router;
 export const publicProcedure = t.procedure;
 ```
+
+Note: No `db` in context yet — SQLite is deferred to Phase 4.
 
 **Step 2: Create domain routers**
 
@@ -957,12 +1212,14 @@ export const systemRouter = router({
   health: publicProcedure.query(async ({ ctx }) => {
     const gw = ctx.gateway;
     if (!gw.isConnected) {
-      return { connected: false, snapshot: null, server: null };
+      return { connected: false, snapshot: null, server: null, methods: [], events: [] };
     }
     return {
       connected: true,
       snapshot: gw.currentSnapshot,
       server: gw.server,
+      methods: gw.methods,
+      events: gw.events,
     };
   }),
 
@@ -1060,14 +1317,15 @@ export const sessionsRouter = router({
       return ctx.gateway.chatHistory(input);
     }),
 
-  inject: publicProcedure
+  // Uses chat.send (chat.inject does not exist in the gateway method list).
+  send: publicProcedure
     .input(z.object({
       sessionKey: z.string(),
       message: z.string(),
       label: z.string().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
-      return ctx.gateway.chatInject(input);
+      return ctx.gateway.chatSend(input);
     }),
 
   abort: publicProcedure
@@ -1090,14 +1348,40 @@ export const sessionsRouter = router({
       return ctx.gateway.sessionsPatch(input);
     }),
 
+  // Token usage aggregation — computed from sessions.list metadata
+  // since sessions.usage does not exist as a gateway method.
   usage: publicProcedure
-    .input(z.object({
-      startDate: z.string().optional(),
-      endDate: z.string().optional(),
-      limit: z.number().optional(),
-    }).optional())
+    .input(z.object({ agentId: z.string().optional() }).optional())
     .query(async ({ ctx, input }) => {
-      return ctx.gateway.sessionsUsage(input);
+      const sessions = await ctx.gateway.sessionsList({
+        ...input,
+        includeDerivedTitles: true,
+      }) as { rows?: Array<{
+        key: string;
+        model?: string;
+        inputTokens?: number;
+        outputTokens?: number;
+        totalTokens?: number;
+        contextTokens?: number;
+      }> };
+
+      const rows = sessions.rows ?? [];
+      return {
+        totalInput: rows.reduce((sum, s) => sum + (s.inputTokens ?? 0), 0),
+        totalOutput: rows.reduce((sum, s) => sum + (s.outputTokens ?? 0), 0),
+        totalTokens: rows.reduce((sum, s) => sum + (s.totalTokens ?? 0), 0),
+        sessionCount: rows.length,
+        byModel: Object.entries(
+          rows.reduce<Record<string, { input: number; output: number; count: number }>>((acc, s) => {
+            const model = s.model ?? "unknown";
+            if (!acc[model]) acc[model] = { input: 0, output: 0, count: 0 };
+            acc[model].input += s.inputTokens ?? 0;
+            acc[model].output += s.outputTokens ?? 0;
+            acc[model].count += 1;
+            return acc;
+          }, {})
+        ).map(([model, stats]) => ({ model, ...stats })),
+      };
     }),
 });
 ```
@@ -1196,16 +1480,15 @@ git add src/server/ src/app/api/ && git commit -m "feat: tRPC router with system
 
 ---
 
-## Phase 3: UI Shell
-
-### Task 6: shadcn/ui + Layout
+### Task 5: shadcn/ui + Layout Shell
 
 **Files:**
 - Modify: various config files (via shadcn init)
 - Create: `src/app/layout.tsx` (modify)
 - Create: `src/components/layout/sidebar.tsx`
 - Create: `src/components/layout/topbar.tsx`
-- Create: `src/components/providers.tsx`
+- Create: `src/lib/trpc/react.tsx`
+- Create: `src/lib/trpc/client.ts`
 
 **Step 1: Initialize shadcn/ui**
 
@@ -1249,7 +1532,7 @@ export function TRPCReactProvider({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient({
     defaultOptions: {
       queries: {
-        refetchInterval: 5000, // Refresh every 5s for live data
+        refetchInterval: 5000, // Poll every 5s for live data (MVP transport)
         staleTime: 2000,
       },
     },
@@ -1285,6 +1568,10 @@ Icon-based, narrow, with tooltips for labels.
 Create: `src/components/layout/topbar.tsx`
 
 Top bar with: logo, command palette trigger (⌘K), gateway connection status indicator.
+Connection indicator should show:
+- Green dot + "Connected" when gateway is live
+- Yellow dot + "Reconnecting..." during reconnect
+- Red dot + "Offline" when gateway unreachable
 
 **Step 4: Wire layout into app/layout.tsx**
 
@@ -1293,14 +1580,14 @@ Wrap children with TRPCReactProvider, render sidebar + topbar + content area.
 **Step 5: Commit**
 
 ```bash
-git add -A && git commit -m "feat: UI shell with sidebar navigation and tRPC provider"
+git add -A && git commit -m "feat: UI shell with sidebar navigation, connection status, and tRPC provider"
 ```
 
 ---
 
-## Phase 4: Core Views (implement in order)
+## Phase 4: Core Views
 
-### Task 7: Home — System Topology
+### Task 6: Home — System Topology
 
 **Files:**
 - Create: `src/app/page.tsx`
@@ -1322,12 +1609,13 @@ git add -A && git commit -m "feat: UI shell with sidebar navigation and tRPC pro
 7. Active sessions list below topology
 8. Data from tRPC: `system.health`, `agents.list`, `cron.list`, `sessions.list`
 9. Polling every 5s via Tanstack Query refetchInterval
+10. Graceful degraded state when gateway disconnected (show last-known data, dimmed)
 
 **Commit:** `feat: home view with system topology graph and health cards`
 
 ---
 
-### Task 8: Sessions View
+### Task 7: Sessions View
 
 **Files:**
 - Create: `src/app/sessions/page.tsx`
@@ -1344,17 +1632,21 @@ git add -A && git commit -m "feat: UI shell with sidebar navigation and tRPC pro
 2. Filters: by agent, status, origin type (cron/interactive/orchestrated)
 3. Session workspace (drill-in): split left/right
    - Left: live transcript panel (from `sessions.history` + polling)
-   - Right: tabbed context panel (Config, Orchestration, Artifacts, Stats)
+   - Right: tabbed context panel (Config, Orchestration, Stats)
 4. Config tab: model, thinking level, skills loaded, tools
 5. Orchestration tab: linked sessions via spawnedBy, cross-agent navigation
-6. Controls bar: inject message (chat.inject), abort (chat.abort), model change (sessions.patch)
+6. Controls bar:
+   - Send message (`chat.send`) — human-in-the-loop
+   - Abort session (`chat.abort`)
+   - Change model/thinking level (`sessions.patch`)
 7. Breadcrumb navigation for cross-agent drill-in
+8. Token usage stats computed client-side from session metadata (no `sessions.usage` needed)
 
 **Commit:** `feat: sessions view with transcript viewer and orchestration panel`
 
 ---
 
-### Task 9: Cron Dashboard
+### Task 8: Cron Dashboard
 
 **Files:**
 - Create: `src/app/cron/page.tsx`
@@ -1367,14 +1659,14 @@ git add -A && git commit -m "feat: UI shell with sidebar navigation and tRPC pro
 1. Status grid: compact card per job with name, agent, schedule, last run status/duration, next run, errors
 2. Timeline view: horizontal bars showing when each job fires throughout the day
 3. Run history tab: from `cron.runs` RPC, filterable by job/status/date
-4. Controls: enable/disable toggle (cron.toggle), manual trigger (cron.run), prompt editor
+4. Controls: enable/disable toggle (`cron.toggle`), manual trigger (`cron.run`), prompt viewer
 5. Color coding: green=ok, red=error, gray=never-run, amber=warning (duration > 80% timeout)
 
 **Commit:** `feat: cron dashboard with status grid, timeline, and run history`
 
 ---
 
-### Task 10: Activity Stream
+### Task 9: Activity Stream
 
 **Files:**
 - Create: `src/app/activity/page.tsx`
@@ -1383,60 +1675,85 @@ git add -A && git commit -m "feat: UI shell with sidebar navigation and tRPC pro
 - Create: `src/components/activity/filters.tsx`
 
 **Implementation:**
-1. Unified chronological feed from SQLite activity_events table
+1. Unified chronological feed sourced from gateway events (stored in-memory ring buffer on server)
 2. Event types with icons: cron_run, alert, session_start/end, orchestration, heartbeat, approval, config_change
-3. Smart default filter: hide routine noise (successful heartbeats), show failures/orchestrations/alerts
+3. Smart default filter: hide routine noise (successful heartbeats, tick events), show failures/orchestrations/alerts
 4. "Show all" toggle for full firehose
 5. Filter by agent, event type, severity
-6. History collector (in server.ts) subscribes to gateway events and writes to SQLite
+6. Server-side: Add `EventCollector` to custom server that subscribes to gateway events and maintains a bounded in-memory log (last 1000 events). Expose via tRPC procedure. SQLite persistence added in Phase 5.
 
 **Commit:** `feat: activity stream with smart filtering and event cards`
 
 ---
 
-### Task 11: System Settings
+### Task 10: System Settings
 
 **Files:**
 - Create: `src/app/system/page.tsx`
-- Create: `src/components/system/config-editor.tsx`
+- Create: `src/components/system/config-viewer.tsx`
 - Create: `src/components/system/exec-approvals.tsx`
 - Create: `src/components/system/skills-list.tsx`
 - Create: `src/components/system/models-list.tsx`
 - Create: `src/components/system/channels-status.tsx`
+- Create: `src/components/system/gateway-diagnostics.tsx`
 
 **Implementation:**
-1. Config editor: readonly JSON viewer with syntax highlighting (config.get)
-2. Exec approvals: current allowlists per agent (exec.approvals.get)
-3. Skills list: installed skills with source and hash (skills.status)
-4. Models list: available model catalog (models.list)
-5. Channels: status per channel (channels.status)
+1. Config viewer: readonly JSON viewer with syntax highlighting (`config.get`)
+2. Exec approvals: current allowlists per agent (`exec.approvals.get`)
+3. Skills list: installed skills with source and hash (`skills.status`)
+4. Models list: available model catalog (`models.list`)
+5. Channels: status per channel (`channels.status`)
+6. **Gateway diagnostics panel** (new, recommended by reviews):
+   - Connection status, handshake details, connection uptime
+   - Available methods count and list
+   - Available events count and list
+   - Capability snapshot from hello payload
 
-**Commit:** `feat: system settings with config viewer and status panels`
+**Commit:** `feat: system settings with config viewer, diagnostics, and status panels`
 
 ---
 
-## Phase 5: Cross-Cutting Features
+## Phase 5: Persistence & Polish
 
-### Task 12: History Collector
+### Task 11: SQLite Schema & History Collector
 
 **Files:**
+- Create: `src/lib/db/schema.ts`
+- Create: `src/lib/db/index.ts`
+- Create: `drizzle.config.ts`
 - Create: `src/lib/collector/index.ts`
 
-**Implementation:**
+**Step 1: Install deferred dependencies**
+
+```bash
+npm install better-sqlite3 drizzle-orm
+npm install -D @types/better-sqlite3 drizzle-kit
+```
+
+**Step 2: Define SQLite schema**
+
+Same as original plan — 4 tables: `cron_runs`, `health_snapshots`, `token_usage`, `activity_events`.
+
+**Step 3: Build history collector**
+
 1. Runs in custom server alongside Next.js
 2. Subscribes to gateway events (cron, health, chat, agent)
 3. Periodically (every 5 min) snapshots: health status, cron job states, token usage
-4. Writes to SQLite via Drizzle: cronRuns, healthSnapshots, tokenUsage, activityEvents
+4. Writes to SQLite via Drizzle
 5. On "cron" event: write CronRunLogEntry to cronRuns + activityEvents
 6. On "health" event: write to healthSnapshots
 7. On "chat" final: write session stats to tokenUsage
 8. Prune data older than 90 days
 
-**Commit:** `feat: history collector for SQLite time-series data`
+**Step 4: Update tRPC context to include db**
+
+**Step 5: Add historical trend queries to tRPC routers**
+
+**Commit:** `feat: SQLite schema and history collector for time-series data`
 
 ---
 
-### Task 13: Command Palette
+### Task 12: Command Palette
 
 **Files:**
 - Create: `src/components/command-palette.tsx`
@@ -1454,18 +1771,19 @@ Install: `npx shadcn@latest add command --yes`
 
 ---
 
-### Task 14: Polish & Final Integration
+### Task 13: Polish & Final Integration
 
 **Steps:**
 1. Add loading states and error boundaries to all views
 2. Add browser notification support for alerts (Notification API)
 3. Responsive layout adjustments
 4. Dark mode support (shadcn/ui theme)
-5. Add connection status indicator (reconnecting, offline states)
-6. Final testing — verify all RPC calls work end-to-end
-7. Update README with setup instructions
+5. Connection status indicator enhancements (reconnecting animation, offline banner)
+6. Graceful degraded mode when gateway unavailable (show cached data, disable mutations)
+7. Final testing — verify all RPC calls work end-to-end
+8. Update README with setup instructions
 
-**Commit:** `feat: polish, error handling, and dark mode`
+**Commit:** `feat: polish, error handling, dark mode, and degraded mode`
 
 ---
 
@@ -1473,78 +1791,100 @@ Install: `npx shadcn@latest add command --yes`
 
 ### Gateway Connection Auth
 
-The dashboard authenticates to the gateway using `GATEWAY_AUTH_TOKEN` from `~/.openclaw/.env`. This token must be set in the dashboard's `.env.local` file.
+The dashboard authenticates to the gateway using `GATEWAY_AUTH_TOKEN` from `~/.openclaw/.env`. The client resolves this token robustly — handling quoted values, environment variable override, and fallback.
+
+**Client identity:**
+- Mode: `"backend"` (dashboard is a backend consumer of the gateway)
+- Role: `"operator"` (full read/write access to all methods)
+- No scopes specified (avoids device-binding scope clearing)
 
 ### Data Flow
 
 ```
-Gateway → (WebSocket) → Custom Server → (tRPC) → React UI
-                              ↓
+Gateway → (WebSocket) → Custom Server → (tRPC HTTP batch) → React UI
+                              ↓                                  ↑
+                        Event Collector ──────────────────────────┘
+                              ↓ (Phase 5)
                            SQLite
                         (historical)
 ```
 
+### Transport Strategy
+
+**MVP (Phases 1-4):** HTTP batch polling via tRPC + Tanstack Query `refetchInterval: 5000`. This is simple, reliable, and sufficient for a single-operator dashboard.
+
+**Future enhancement (Phase 5+):** tRPC WebSocket subscriptions for true real-time push. Requires `@trpc/server/adapters/ws` and WebSocket transport link on client.
+
 ### Key Gateway RPC Methods Used
+
+All methods use **dot notation** (e.g., `agents.list`, not `agents:list`).
 
 | Dashboard Feature | Gateway Methods |
 |---|---|
 | System Health | `health`, `status`, snapshot on connect |
 | Agent Roster | `agents.list`, `agents.files.list` |
 | Session List | `sessions.list`, `sessions.preview` |
-| Session Viewer | `chat.history`, `chat.inject`, `chat.abort`, `sessions.patch` |
+| Session Viewer | `chat.history`, `chat.send`, `chat.abort`, `sessions.patch` |
 | Cron Dashboard | `cron.list`, `cron.runs`, `cron.run`, `cron.update` |
-| Config | `config.get`, `config.patch` |
-| Activity | Gateway events → SQLite → tRPC query |
+| Config | `config.get` |
+| Activity | Gateway events → in-memory → tRPC query (SQLite in Phase 5) |
 | Channels | `channels.status` |
 | Models | `models.list` |
 | Skills | `skills.status` |
 | Exec Approvals | `exec.approvals.get` |
+| Logs | `logs.tail` |
+
+**Methods NOT available (removed from plan):**
+- ~~`chat.inject`~~ — Schema exists but not wired up. Use `chat.send` instead.
+- ~~`sessions.usage`~~ — Does not exist. Aggregate from `sessions.list` metadata.
 
 ### File Structure
 
 ```
 claw-dash/
-├── server.ts                          # Custom server (gateway + Next.js)
-├── drizzle.config.ts                  # Drizzle ORM config
+├── scripts/
+│   └── gateway-probe.ts                  # Connectivity validation script
+├── server.ts                              # Custom server (gateway + Next.js)
+├── drizzle.config.ts                      # Drizzle ORM config (Phase 5)
 ├── src/
-│   ├── app/                           # Next.js App Router pages
+│   ├── app/                               # Next.js App Router pages
 │   │   ├── layout.tsx
-│   │   ├── page.tsx                   # Home (topology)
+│   │   ├── page.tsx                       # Home (topology)
 │   │   ├── sessions/
-│   │   │   ├── page.tsx               # Session list
-│   │   │   └── [key]/page.tsx         # Session workspace
-│   │   ├── cron/page.tsx              # Cron dashboard
-│   │   ├── activity/page.tsx          # Activity stream
-│   │   ├── system/page.tsx            # Settings
-│   │   └── api/trpc/[trpc]/route.ts   # tRPC handler
-│   ├── server/                        # tRPC server
-│   │   ├── trpc.ts                    # tRPC init
+│   │   │   ├── page.tsx                   # Session list
+│   │   │   └── [key]/page.tsx             # Session workspace
+│   │   ├── cron/page.tsx                  # Cron dashboard
+│   │   ├── activity/page.tsx              # Activity stream
+│   │   ├── system/page.tsx                # Settings + diagnostics
+│   │   └── api/trpc/[trpc]/route.ts       # tRPC handler
+│   ├── server/                            # tRPC server
+│   │   ├── trpc.ts                        # tRPC init
 │   │   └── routers/
-│   │       ├── _app.ts                # Root router
+│   │       ├── _app.ts                    # Root router
 │   │       ├── system.ts
 │   │       ├── agents.ts
 │   │       ├── sessions.ts
 │   │       └── cron.ts
 │   ├── lib/
-│   │   ├── gateway/                   # OpenClaw gateway client
+│   │   ├── gateway/                       # OpenClaw gateway client
 │   │   │   ├── client.ts
 │   │   │   ├── types.ts
-│   │   │   └── index.ts
-│   │   ├── db/                        # SQLite + Drizzle
+│   │   │   ├── index.ts
+│   │   │   └── __tests__/client.test.ts
+│   │   ├── db/                            # SQLite + Drizzle (Phase 5)
 │   │   │   ├── schema.ts
 │   │   │   └── index.ts
-│   │   ├── trpc/                      # tRPC client
+│   │   ├── trpc/                          # tRPC client
 │   │   │   ├── client.ts
 │   │   │   └── react.tsx
-│   │   └── collector/                 # History collector
+│   │   └── collector/                     # Event collector
 │   │       └── index.ts
 │   └── components/
-│       ├── layout/                    # Shell
+│       ├── layout/                        # Shell
 │       │   ├── sidebar.tsx
 │       │   └── topbar.tsx
-│       ├── providers.tsx
 │       ├── command-palette.tsx
-│       ├── topology/                  # Home graph
+│       ├── topology/                      # Home graph
 │       │   ├── system-graph.tsx
 │       │   ├── agent-node.tsx
 │       │   ├── cron-node.tsx
@@ -1570,12 +1910,38 @@ claw-dash/
 │       │   ├── event-card.tsx
 │       │   └── filters.tsx
 │       └── system/
-│           ├── config-editor.tsx
+│           ├── config-viewer.tsx
 │           ├── exec-approvals.tsx
 │           ├── skills-list.tsx
 │           ├── models-list.tsx
-│           └── channels-status.tsx
+│           ├── channels-status.tsx
+│           └── gateway-diagnostics.tsx
 └── docs/plans/
     ├── 2026-02-21-claw-dash-design.md
-    └── 2026-02-21-claw-dash-implementation.md
+    ├── 2026-02-21-claw-dash-implementation.md
+    ├── 2026-02-21-claw-dash-spec-review.md
+    └── 2026-02-21-claw-dash-readiness-review.md
 ```
+
+---
+
+## Review Corrections Applied (Changelog)
+
+| Issue | Original Plan | Corrected Plan | Source |
+|---|---|---|---|
+| Handshake format | Raw ConnectParams sent on WS open | Wrapped in `RequestFrame` with `method: "connect"` | message-handler.ts:255-261 |
+| Hello-ok parsing | Standalone frame `type: "hello-ok"` | Response payload in `ResponseFrame` for connect request | message-handler.ts:922 |
+| Client mode | `"dashboard"` | `"backend"` | client-info.ts:22-30 |
+| Client role | `"admin"` | `"operator"` | message-handler.ts:341-342 |
+| Scopes | `["*"]` | Omitted (avoid device-binding clearing) | message-handler.ts:482-492 |
+| Method naming | Mixed colon/dot in docs | All dot notation throughout | server-methods-list.ts |
+| Method count | 95 | 91 base + dynamic plugin methods | server-methods-list.ts |
+| `chat.inject` | Used for human-in-the-loop | Replaced with `chat.send` | server-methods-list.ts:92-94 |
+| `sessions.usage` | Used for token aggregation | Client-side aggregation from `sessions.list` | server-methods-list.ts:51-56 |
+| Event naming | `update-available` | `update.available` | events.ts:3 |
+| Transport | tRPC WS subscriptions claimed | HTTP batch polling MVP, WS future | Both reviews |
+| Implementation order | DB (Phase 2) before UI (Phase 3) | UI (Phase 3-4) before DB (Phase 5) | Both reviews |
+| Token parsing | `grep \| cut` | Robust line-by-line parser with quote handling | Readiness review |
+| Task 0 | Did not exist | Gateway connectivity probe added | Both reviews |
+| Gateway diagnostics | Did not exist | Added to System Settings view | Spec review |
+| Degraded mode | Not addressed | Explicit offline/reconnecting states | Both reviews |
