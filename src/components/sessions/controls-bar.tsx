@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "@/lib/trpc/react";
+import { useGatewayHealth } from "@/hooks/use-gateway-health";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -18,14 +19,10 @@ export function ControlsBar({ sessionKey }: ControlsBarProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
 
-  const { data: health, isError: healthError } = useQuery(
-    trpc.system.health.queryOptions()
-  );
-  const isOffline = healthError || health?.connected === false;
-  const methods = health?.methods ?? [];
-  const canSend = !isOffline && methods.includes("chat.send");
-  const canAbort = !isOffline && methods.includes("chat.abort");
-  const canPatch = !isOffline && methods.includes("sessions.patch");
+  const { isOffline, hasMethod } = useGatewayHealth();
+  const canSend = !isOffline && hasMethod("chat.send");
+  const canAbort = !isOffline && hasMethod("chat.abort");
+  const canPatch = !isOffline && hasMethod("sessions.patch");
 
   const sendMutation = useMutation(
     trpc.sessions.send.mutationOptions({
@@ -48,6 +45,18 @@ export function ControlsBar({ sessionKey }: ControlsBarProps) {
       },
       onError: (err) => {
         setMutationError(err.message ?? "Failed to abort session");
+      },
+    })
+  );
+
+  const patchMutation = useMutation(
+    trpc.sessions.patch.mutationOptions({
+      onSuccess: () => {
+        setMutationError(null);
+        queryClient.invalidateQueries({ queryKey: trpc.sessions.list.queryKey() });
+      },
+      onError: (err) => {
+        setMutationError(err.message ?? "Failed to update session");
       },
     })
   );
@@ -101,6 +110,36 @@ export function ControlsBar({ sessionKey }: ControlsBarProps) {
             unavailableReason={isOffline ? "Gateway disconnected" : "chat.send method not available"}
           />
         </div>
+
+        {/* Session config controls */}
+        {canPatch && (
+          <div className="flex items-center gap-1 border-l border-zinc-700 pl-2">
+            <GatedButton
+              onClick={() =>
+                patchMutation.mutate({
+                  key: sessionKey,
+                  thinkingLevel: "low",
+                })
+              }
+              disabled={patchMutation.isPending}
+              available={canPatch}
+              label="Low Thinking"
+              unavailableReason="sessions.patch not available"
+            />
+            <GatedButton
+              onClick={() =>
+                patchMutation.mutate({
+                  key: sessionKey,
+                  thinkingLevel: "high",
+                })
+              }
+              disabled={patchMutation.isPending}
+              available={canPatch}
+              label="High Thinking"
+              unavailableReason="sessions.patch not available"
+            />
+          </div>
+        )}
 
         {/* Abort */}
         <GatedButton
