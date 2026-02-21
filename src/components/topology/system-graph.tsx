@@ -27,7 +27,7 @@ interface CronJob {
   agentId: string;
   enabled: boolean;
   state: {
-    lastStatus?: "ok" | "error" | "timeout";
+    lastStatus?: string | null;
   };
 }
 

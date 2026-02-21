@@ -102,7 +102,7 @@ export default function SessionWorkspacePage({
       <div className="min-h-0 flex-1">
         <SessionWorkspace
           session={(session ?? { key: sessionKey }) as never}
-          messages={messages}
+          messages={messages as never[]}
           isLoadingMessages={historyLoading}
         />
       </div>
