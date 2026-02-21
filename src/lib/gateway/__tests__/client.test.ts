@@ -32,7 +32,7 @@ describe("GatewayClient", () => {
 
   it("connects to gateway and receives hello payload", async () => {
     const client = new GatewayClient(url, token);
-    const hello = await new Promise<any>((resolve, reject) => {
+    const hello = await new Promise<Record<string, unknown>>((resolve, reject) => {
       client.on("connected", resolve);
       client.on("error", reject);
       client.connect();
