@@ -1,29 +1,46 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useCallback } from "react";
+import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { useTRPC } from "@/lib/trpc/react";
 import { useQuery } from "@tanstack/react-query";
 import { Filters, type FilterState } from "@/components/activity/filters";
 import { EventFeed } from "@/components/activity/event-feed";
 import { QueryError } from "@/components/ui/query-error";
+import { SkeletonLines } from "@/components/ui/skeleton-rows";
 
-const defaultFilters: FilterState = {
-  showAll: false,
-  agentId: "",
-  eventType: "",
-  severity: "",
-};
+function filtersFromParams(params: URLSearchParams): FilterState {
+  return {
+    showAll: params.get("showAll") === "true",
+    agentId: params.get("agentId") ?? "",
+    eventType: params.get("eventType") ?? "",
+    severity: params.get("severity") ?? "",
+  };
+}
 
-export default function ActivityPage() {
-  const [filters, setFilters] = useState<FilterState>(defaultFilters);
+function ActivityPageContent() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const filters = filtersFromParams(searchParams);
+
+  const setFilters = useCallback(
+    (next: FilterState) => {
+      const params = new URLSearchParams();
+      if (next.showAll) params.set("showAll", "true");
+      if (next.agentId) params.set("agentId", next.agentId);
+      if (next.eventType) params.set("eventType", next.eventType);
+      if (next.severity) params.set("severity", next.severity);
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname);
+    },
+    [router, pathname]
+  );
 
   const trpc = useTRPC();
-
-  // Fetch agents for the agent filter dropdown
   const { data: agentsData } = useQuery(trpc.agents.list.queryOptions());
-  const agentIds = (agentsData?.agents ?? []).map((a) => a.id);
+  const agentIds = (agentsData?.agents ?? []).map((a: { id: string }) => a.id);
 
-  // Fetch activity meta to populate event type dropdown
   const {
     data: activityData,
     isError,
@@ -35,14 +52,7 @@ export default function ActivityPage() {
   const eventTypes = activityData?.meta.eventTypes ?? [];
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-lg font-semibold text-zinc-50">Activity Stream</h1>
-        <p className="text-sm text-zinc-500">
-          Real-time gateway events across all agents
-        </p>
-      </div>
-
+    <>
       {isError ? (
         <QueryError
           error={error}
@@ -60,6 +70,22 @@ export default function ActivityPage() {
           <EventFeed filters={filters} />
         </>
       )}
+    </>
+  );
+}
+
+export default function ActivityPage() {
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-lg font-semibold text-zinc-50">Activity Stream</h1>
+        <p className="text-sm text-zinc-500">
+          Real-time gateway events across all agents
+        </p>
+      </div>
+      <Suspense fallback={<SkeletonLines count={6} />}>
+        <ActivityPageContent />
+      </Suspense>
     </div>
   );
 }
