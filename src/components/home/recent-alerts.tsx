@@ -21,8 +21,7 @@ export function RecentAlerts() {
   const { data } = useQuery({
     ...trpc.system.activity.queryOptions({
       showAll: false,
-      severity: "error",
-      limit: 10,
+      limit: 50,
     }),
     refetchInterval: 10000,
   });

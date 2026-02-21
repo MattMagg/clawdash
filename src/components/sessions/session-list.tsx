@@ -73,8 +73,15 @@ function formatTokens(n?: number): string {
 
 export function SessionList({ sessions, agents, isLoading, initialAgentFilter }: SessionListProps) {
   const [agentFilter, setAgentFilter] = useState<string>(initialAgentFilter ?? "all");
+  const [prevInitialAgentFilter, setPrevInitialAgentFilter] = useState<string | undefined>(initialAgentFilter);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
+
+  if (initialAgentFilter !== prevInitialAgentFilter) {
+    setPrevInitialAgentFilter(initialAgentFilter);
+    setAgentFilter(initialAgentFilter ?? "all");
+    setPage(0);
+  }
 
   const filtered = useMemo(() => {
     let list = sessions;
