@@ -1,33 +1,9 @@
 "use client";
 
-import { useTRPC } from "@/lib/trpc/react";
+import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
 import { useQuery } from "@tanstack/react-query";
-import { ScrollArea } from "@/components/ui/scroll-area";
-
-function syntaxHighlight(json: string): string {
-  return json.replace(
-    /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g,
-    (match) => {
-      // Keys (strings followed by colon)
-      if (/^"/.test(match) && /:$/.test(match)) {
-        return `<span class="text-blue-400">${match}</span>`;
-      }
-      // Strings
-      if (/^"/.test(match)) {
-        return `<span class="text-emerald-400">${match}</span>`;
-      }
-      // Booleans / null
-      if (/true|false/.test(match)) {
-        return `<span class="text-purple-400">${match}</span>`;
-      }
-      if (/null/.test(match)) {
-        return `<span class="text-zinc-500">${match}</span>`;
-      }
-      // Numbers
-      return `<span class="text-amber-400">${match}</span>`;
-    }
-  );
-}
+import { useTRPC } from "@/lib/trpc/react";
 
 export function ConfigViewer() {
   const trpc = useTRPC();
@@ -53,16 +29,22 @@ export function ConfigViewer() {
     );
   }
 
-  const formatted = JSON.stringify(data, null, 2);
-  const highlighted = syntaxHighlight(formatted);
+  const json = JSON.stringify(data, null, 2);
 
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900">
-      <ScrollArea className="h-[calc(100vh-16rem)]">
-        <pre className="p-4 font-mono text-xs leading-relaxed">
-          <code dangerouslySetInnerHTML={{ __html: highlighted }} />
-        </pre>
-      </ScrollArea>
+    <div className="overflow-auto rounded-lg border border-zinc-800 bg-zinc-950">
+      <SyntaxHighlighter
+        language="json"
+        style={vscDarkPlus}
+        customStyle={{
+          margin: 0,
+          padding: "1rem",
+          background: "transparent",
+          fontSize: "0.8125rem",
+        }}
+      >
+        {json}
+      </SyntaxHighlighter>
     </div>
   );
 }
