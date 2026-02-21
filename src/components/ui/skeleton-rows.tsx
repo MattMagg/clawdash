@@ -16,6 +16,22 @@ export function SkeletonRows({ count = 5 }: { count?: number }) {
 }
 
 /**
+ * Skeleton loading placeholder for generic block layouts (non-table contexts).
+ */
+export function SkeletonLines({ count = 5 }: { count?: number }) {
+  return (
+    <div className="flex flex-col gap-3">
+      {Array.from({ length: count }).map((_, i) => (
+        <div
+          key={i}
+          className="h-10 animate-pulse rounded-lg bg-zinc-800/50"
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
  * Skeleton card placeholder for grid layouts.
  */
 export function SkeletonCards({ count = 4 }: { count?: number }) {
