@@ -10,6 +10,21 @@
 
 **Source:** `specs/001-claw-dash-mvp/audit/consolidated-audit.md`
 
+**Post-Review Corrections (2026-02-21):** Plan reviewed by 3 parallel agents (Context7 docs, Tavily best practices, Clawdbot platform docs). The following corrections were applied:
+
+| # | Task | Correction | Source |
+|---|------|-----------|--------|
+| 1 | T8 | idempotencyKey must be generated at UI layer (once per user action), not per-call in gateway client | Tavily |
+| 2 | T16 | Field name: `key: sessionKey` not `sessionKey` (Zod schema expects `key`) | Context7 + Clawdbot |
+| 3 | T16 | Thinking levels: `"low"`/`"high"` not `"concise"`/`"verbose"` (not valid gateway values) | Clawdbot docs |
+| 4 | T15 | Capability check: `hasMethod("cron.update")` not `"cron.toggle"` (not a gateway method) | Clawdbot docs |
+| 5 | T9 | Replaced manual HTML escaping with `react-syntax-highlighter` (industry best practice) | Tavily |
+| 6 | T10-12 | Added `<Suspense>` boundaries around `useSearchParams()` consumers (Next.js requirement) | Tavily |
+| 7 | T10 | Use `usePathname()` instead of hardcoded route string | Context7 |
+| 8 | T23 | Prefer `job.schedule.tz` over browser timezone when available | Clawdbot docs |
+| 9 | T5 | Added 10-20% jitter to reconnect backoff to prevent thundering herd | Tavily |
+| 10 | T4 | Added `refetchInterval: 5000` to health hook upfront (removes coupling with T21) | Context7 |
+
 ---
 
 ## Phase 1: Foundation (Types, Utilities, Gateway Hardening)
@@ -266,7 +281,10 @@ import { useTRPC } from "@/lib/trpc/react";
 
 export function useGatewayHealth() {
   const trpc = useTRPC();
-  const { data: health, isError } = useQuery(trpc.system.health.queryOptions());
+  const { data: health, isError } = useQuery({
+    ...trpc.system.health.queryOptions(),
+    refetchInterval: 5000,
+  });
 
   const isOffline = isError || health?.connected === false;
   const methods: string[] = health?.methods ?? [];
@@ -338,9 +356,9 @@ this.ws.on("error", (err) => {
 });
 ```
 
-**Step 3: Clean up old WS listeners on reconnect (M6)**
+**Step 3: Clean up old WS listeners on reconnect + add jitter (M6)**
 
-In `src/lib/gateway/client.ts`, in `scheduleReconnect()`, add cleanup before nulling ws:
+In `src/lib/gateway/client.ts`, in `scheduleReconnect()`, add listener cleanup before nulling ws and add 10-20% jitter to prevent thundering herd on reconnect:
 
 ```typescript
 // OLD (lines 346-356):
@@ -355,6 +373,9 @@ private scheduleReconnect(): void {
 // NEW:
 private scheduleReconnect(): void {
   if (this.reconnectTimer) return;
+  // Add 10-20% jitter to prevent thundering herd
+  const jitter = this.backoffMs * (0.1 + Math.random() * 0.1);
+  const delay = this.backoffMs + jitter;
   this.reconnectTimer = setTimeout(() => {
     this.reconnectTimer = null;
     if (this.ws) {
@@ -362,7 +383,7 @@ private scheduleReconnect(): void {
       this.ws = null;
     }
     this.connect();
-  }, this.backoffMs);
+  }, delay);
 ```
 
 **Step 4: Log token resolution failure (M2)**
@@ -493,16 +514,13 @@ async chatSend(params: {
   sessionKey: string;
   message: string;
   label?: string;
-  idempotencyKey?: string;
+  idempotencyKey: string;
 }) {
-  return this.request("chat.send", {
-    ...params,
-    idempotencyKey: params.idempotencyKey ?? randomUUID(),
-  });
+  return this.request("chat.send", params);
 }
 ```
 
-Note: `randomUUID` is already imported at line 2 of client.ts.
+Note: The key is NOT generated here. It must be generated once per user action at the UI layer (component) and passed through the entire call chain. This ensures retries reuse the same key, providing actual idempotency protection.
 
 **Step 2: Add idempotencyKey to tRPC router input**
 
@@ -524,16 +542,49 @@ send: publicProcedure
       sessionKey: z.string(),
       message: z.string(),
       label: z.string().optional(),
-      idempotencyKey: z.string().optional(),
+      idempotencyKey: z.string(),
     })
   )
 ```
 
-**Step 3: Commit**
+**Step 3: Generate idempotencyKey at the UI layer**
+
+In `src/components/sessions/controls-bar.tsx`, update the send handler to generate the key once per user action:
+
+```typescript
+// In handleSend:
+const handleSend = () => {
+  if (!draft.trim()) return;
+  const idempotencyKey = crypto.randomUUID();
+  sendMutation.mutate({
+    sessionKey,
+    message: draft.trim(),
+    idempotencyKey,
+  });
+  setDraft("");
+};
+```
+
+Also update `src/components/sessions/new-session-dialog.tsx` (Task 19) similarly:
+
+```typescript
+const handleCreate = () => {
+  if (!message.trim() || !agentId) return;
+  const sessionKey = `agent:${agentId}:${Date.now()}`;
+  const idempotencyKey = crypto.randomUUID();
+  sendMutation.mutate({
+    sessionKey,
+    message: message.trim(),
+    idempotencyKey,
+  });
+};
+```
+
+**Step 4: Commit**
 
 ```bash
-git add src/lib/gateway/client.ts src/server/routers/sessions.ts
-git commit -m "fix: session send includes idempotencyKey for gateway validation"
+git add src/lib/gateway/client.ts src/server/routers/sessions.ts src/components/sessions/controls-bar.tsx
+git commit -m "fix: session send includes idempotencyKey generated at UI layer for proper retry safety"
 ```
 
 ---
@@ -545,48 +596,62 @@ Addresses: C4
 **Files:**
 - Modify: `src/components/system/config-viewer.tsx:7-63`
 
-**Step 1: Add HTML escaping before syntax highlighting**
+**Step 1: Install react-syntax-highlighter**
+
+Manual HTML escaping with `dangerouslySetInnerHTML` is fragile and not industry-recommended (OWASP, StackHawk). Instead, replace the custom syntax highlighter with `react-syntax-highlighter`, which renders React elements directly and eliminates the XSS vector entirely.
+
+```bash
+npm install react-syntax-highlighter
+npm install -D @types/react-syntax-highlighter
+```
+
+**Step 2: Replace ConfigViewer with safe rendering**
+
+Remove the `syntaxHighlight()` function and `dangerouslySetInnerHTML` entirely. Replace the component:
 
 ```typescript
-// Add this function before syntaxHighlight (insert at line 7):
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
+"use client";
 
-// Then update syntaxHighlight to escape first:
-function syntaxHighlight(json: string): string {
-  // Escape HTML entities BEFORE regex replacement
-  const escaped = escapeHtml(json);
-  return escaped.replace(
-    /(&quot;(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\&])*&quot;(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g,
-    (match) => {
-      if (/^&quot;/.test(match) && /:$/.test(match)) {
-        return `<span class="text-blue-400">${match}</span>`;
-      }
-      if (/^&quot;/.test(match)) {
-        return `<span class="text-emerald-400">${match}</span>`;
-      }
-      if (/true|false/.test(match)) {
-        return `<span class="text-purple-400">${match}</span>`;
-      }
-      if (/null/.test(match)) {
-        return `<span class="text-zinc-500">${match}</span>`;
-      }
-      return `<span class="text-amber-400">${match}</span>`;
-    }
+import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
+import { useQuery } from "@tanstack/react-query";
+import { useTRPC } from "@/lib/trpc/react";
+
+export function ConfigViewer() {
+  const trpc = useTRPC();
+  const { data, isLoading, isError } = useQuery(
+    trpc.system.config.queryOptions()
+  );
+
+  if (isLoading) return <div className="text-sm text-zinc-500">Loading config...</div>;
+  if (isError) return <div className="text-sm text-red-400">Failed to load config</div>;
+
+  const json = JSON.stringify(data, null, 2);
+
+  return (
+    <div className="overflow-auto rounded-lg border border-zinc-800 bg-zinc-950">
+      <SyntaxHighlighter
+        language="json"
+        style={vscDarkPlus}
+        customStyle={{
+          margin: 0,
+          padding: "1rem",
+          background: "transparent",
+          fontSize: "0.8125rem",
+        }}
+      >
+        {json}
+      </SyntaxHighlighter>
+    </div>
   );
 }
 ```
 
-**Step 2: Commit**
+**Step 3: Commit**
 
 ```bash
-git add src/components/system/config-viewer.tsx
-git commit -m "fix: escape HTML entities in ConfigViewer before syntax highlighting (XSS)"
+git add src/components/system/config-viewer.tsx package.json package-lock.json
+git commit -m "fix: replace dangerouslySetInnerHTML with react-syntax-highlighter (XSS)"
 ```
 
 ---
@@ -600,17 +665,22 @@ Addresses: C6
 
 **Step 1: Replace useState with useSearchParams-backed state**
 
+Important: Next.js App Router requires `useSearchParams()` consumers to be wrapped in a `<Suspense>` boundary. Without it, the entire page falls back to client-side rendering and build warnings are emitted. We extract the page content into a child component and wrap it.
+
+Also use `usePathname()` instead of hardcoding the route path for maintainability.
+
 ```typescript
 // Replace the full file:
 "use client";
 
-import { useCallback } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { Suspense, useCallback } from "react";
+import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { useTRPC } from "@/lib/trpc/react";
 import { useQuery } from "@tanstack/react-query";
 import { Filters, type FilterState } from "@/components/activity/filters";
 import { EventFeed } from "@/components/activity/event-feed";
 import { QueryError } from "@/components/ui/query-error";
+import { SkeletonRows } from "@/components/ui/skeleton-rows";
 
 function filtersFromParams(params: URLSearchParams): FilterState {
   return {
@@ -621,9 +691,10 @@ function filtersFromParams(params: URLSearchParams): FilterState {
   };
 }
 
-export default function ActivityPage() {
+function ActivityPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const pathname = usePathname();
   const filters = filtersFromParams(searchParams);
 
   const setFilters = useCallback(
@@ -634,9 +705,9 @@ export default function ActivityPage() {
       if (next.eventType) params.set("eventType", next.eventType);
       if (next.severity) params.set("severity", next.severity);
       const qs = params.toString();
-      router.replace(qs ? `/activity?${qs}` : "/activity");
+      router.replace(qs ? `${pathname}?${qs}` : pathname);
     },
-    [router]
+    [router, pathname]
   );
 
   const trpc = useTRPC();
@@ -654,14 +725,7 @@ export default function ActivityPage() {
   const eventTypes = activityData?.meta.eventTypes ?? [];
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-lg font-semibold text-zinc-50">Activity Stream</h1>
-        <p className="text-sm text-zinc-500">
-          Real-time gateway events across all agents
-        </p>
-      </div>
-
+    <>
       {isError ? (
         <QueryError
           error={error}
@@ -679,6 +743,22 @@ export default function ActivityPage() {
           <EventFeed filters={filters} />
         </>
       )}
+    </>
+  );
+}
+
+export default function ActivityPage() {
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-lg font-semibold text-zinc-50">Activity Stream</h1>
+        <p className="text-sm text-zinc-500">
+          Real-time gateway events across all agents
+        </p>
+      </div>
+      <Suspense fallback={<SkeletonRows count={6} />}>
+        <ActivityPageContent />
+      </Suspense>
     </div>
   );
 }
@@ -725,19 +805,21 @@ export function SessionList({ sessions, agents, isLoading, initialAgentFilter }:
 
 **Step 2: Update sessions page to read URL params**
 
-Replace `src/app/sessions/page.tsx`:
+Replace `src/app/sessions/page.tsx`. Must wrap `useSearchParams()` in a `<Suspense>` boundary per Next.js App Router requirements:
 
 ```typescript
 "use client";
 
+import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useTRPC } from "@/lib/trpc/react";
 import { SessionList } from "@/components/sessions/session-list";
 import { QueryError } from "@/components/ui/query-error";
+import { SkeletonRows } from "@/components/ui/skeleton-rows";
 import { unwrapSessions } from "@/lib/gateway/unwrap";
 
-export default function SessionsPage() {
+function SessionsPageContent() {
   const searchParams = useSearchParams();
   const initialAgent = searchParams.get("agent") ?? undefined;
   const trpc = useTRPC();
@@ -761,13 +843,7 @@ export default function SessionsPage() {
   const agents = agentsData?.agents ?? [];
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-lg font-semibold text-zinc-50">Sessions</h1>
-        <p className="text-sm text-zinc-500">
-          All sessions across all agents
-        </p>
-      </div>
+    <>
       {isError ? (
         <QueryError error={error} label="sessions" onRetry={() => refetch()} />
       ) : (
@@ -778,6 +854,24 @@ export default function SessionsPage() {
           initialAgentFilter={initialAgent}
         />
       )}
+    </>
+  );
+}
+
+export default function SessionsPage() {
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-lg font-semibold text-zinc-50">Sessions</h1>
+          <p className="text-sm text-zinc-500">
+            All sessions across all agents
+          </p>
+        </div>
+      </div>
+      <Suspense fallback={<SkeletonRows count={8} />}>
+        <SessionsPageContent />
+      </Suspense>
     </div>
   );
 }
@@ -801,13 +895,15 @@ Addresses: H5 (cron side)
 
 **Step 1: Read ?job= param and initialize selectedJobId**
 
-In `src/app/cron/page.tsx`, add `useSearchParams` and use it for initial state:
+In `src/app/cron/page.tsx`, add `useSearchParams` and use it for initial state. The component using `useSearchParams()` must be wrapped in a `<Suspense>` boundary:
 
 ```typescript
-// Add import:
+// Add imports:
+import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 
-// Replace the state initialization (line 20):
+// Extract existing page content into a CronPageContent function.
+// Inside CronPageContent, replace the state initialization (line 20):
 // OLD:
 const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
 
@@ -816,6 +912,15 @@ const searchParams = useSearchParams();
 const [selectedJobId, setSelectedJobId] = useState<string | null>(
   searchParams.get("job")
 );
+
+// Wrap in the default export:
+export default function CronPage() {
+  return (
+    <Suspense fallback={<SkeletonRows count={6} />}>
+      <CronPageContent />
+    </Suspense>
+  );
+}
 ```
 
 Also replace the cron data unwrapping with the shared utility:
@@ -980,7 +1085,7 @@ const isOffline = health?.connected === false;
 import { useGatewayHealth } from "@/hooks/use-gateway-health";
 // ... inside the component:
 const { isOffline, hasMethod } = useGatewayHealth();
-const canToggle = !isOffline && hasMethod("cron.toggle");
+const canToggle = !isOffline && hasMethod("cron.update");
 const canRun = !isOffline && hasMethod("cron.run");
 ```
 
@@ -1059,25 +1164,25 @@ Between the Send button and Abort button in the JSX, add patch controls:
     <GatedButton
       onClick={() =>
         patchMutation.mutate({
-          sessionKey,
-          thinkingLevel: "concise",
+          key: sessionKey,
+          thinkingLevel: "low",
         })
       }
       disabled={patchMutation.isPending}
       available={canPatch}
-      label="Concise"
+      label="Low Thinking"
       unavailableReason="sessions.patch not available"
     />
     <GatedButton
       onClick={() =>
         patchMutation.mutate({
-          sessionKey,
-          thinkingLevel: "verbose",
+          key: sessionKey,
+          thinkingLevel: "high",
         })
       }
       disabled={patchMutation.isPending}
       available={canPatch}
-      label="Verbose"
+      label="High Thinking"
       unavailableReason="sessions.patch not available"
     />
   </div>
@@ -1261,9 +1366,11 @@ export function NewSessionDialog() {
   const handleCreate = () => {
     if (!message.trim() || !agentId) return;
     const sessionKey = `agent:${agentId}:${Date.now()}`;
+    const idempotencyKey = crypto.randomUUID();
     sendMutation.mutate({
       sessionKey,
       message: message.trim(),
+      idempotencyKey,
     });
   };
 
@@ -1330,13 +1437,13 @@ export function NewSessionDialog() {
 
 **Step 3: Add NewSessionDialog to sessions page**
 
-In `src/app/sessions/page.tsx`, add the dialog next to the page title:
+In `src/app/sessions/page.tsx` (already updated in Task 11 with Suspense), add the dialog next to the page title in the outer `SessionsPage` component (outside the Suspense boundary so it renders immediately):
 
 ```typescript
 // Add import:
 import { NewSessionDialog } from "@/components/sessions/new-session-dialog";
 
-// Update the header section:
+// Update the header section in the outer SessionsPage component:
 <div className="flex items-center justify-between">
   <div>
     <h1 className="text-lg font-semibold text-zinc-50">Sessions</h1>
@@ -1482,7 +1589,8 @@ Addresses: M8
 
 ```typescript
 // After the scheduleExpr computation (line 177), add:
-const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+// Prefer the job's configured timezone (from CronSchedule.tz), fall back to browser local
+const tz = job.schedule.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 // Update the display (around line 213-215):
 // OLD:
