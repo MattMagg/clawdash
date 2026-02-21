@@ -2,6 +2,7 @@
 
 import { useTRPC } from "@/lib/trpc/react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useGatewayHealth } from "@/hooks/use-gateway-health";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -84,8 +85,9 @@ export function StatusGrid({ onSelectJob }: StatusGridProps) {
 
   const jobs: CronJob[] | undefined = cronData ? unwrapCronJobs(cronData) : undefined;
 
-  const { data: health } = useQuery(trpc.system.health.queryOptions());
-  const isOffline = health?.connected === false;
+  const { isOffline, hasMethod } = useGatewayHealth();
+  const canToggle = !isOffline && hasMethod("cron.update");
+  const canRun = !isOffline && hasMethod("cron.run");
 
   const toggleMutation = useMutation(
     trpc.cron.toggle.mutationOptions({
@@ -236,10 +238,11 @@ export function StatusGrid({ onSelectJob }: StatusGridProps) {
                     type="button"
                     role="switch"
                     aria-checked={job.enabled}
-                    disabled={isOffline}
+                    aria-label={job.enabled ? `Disable ${job.name}` : `Enable ${job.name}`}
+                    disabled={!canToggle}
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (isOffline) return;
+                      if (!canToggle) return;
                       toggleMutation.mutate({
                         id: job.id,
                         enabled: !job.enabled,
@@ -247,7 +250,7 @@ export function StatusGrid({ onSelectJob }: StatusGridProps) {
                     }}
                     className={cn(
                       "relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors",
-                      isOffline ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+                      !canToggle ? "cursor-not-allowed opacity-50" : "cursor-pointer",
                       job.enabled ? "bg-emerald-600" : "bg-zinc-700"
                     )}
                   >
@@ -264,11 +267,12 @@ export function StatusGrid({ onSelectJob }: StatusGridProps) {
                       <Button
                         variant="ghost"
                         size="xs"
+                        aria-label={`Run ${job.name} now`}
                         className="ml-auto text-zinc-400 hover:text-zinc-200"
-                        disabled={runMutation.isPending || isOffline}
+                        disabled={runMutation.isPending || !canRun}
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (isOffline) return;
+                          if (!canRun) return;
                           runMutation.mutate({ id: job.id, mode: "force" });
                         }}
                       >
