@@ -1,0 +1,372 @@
+{
+  "schema_version": "1.0",
+  "tool_name": "codex-readiness-unit-test",
+  "tool_version": "0.1.0",
+  "run_context": {
+    "cwd": "/Users/matthewmaggio/claw-dash",
+    "repo_root": "/Users/matthewmaggio/claw-dash",
+    "run_dir": "/Users/matthewmaggio/claw-dash/.codex-readiness-unit-test/2026-02-22T04-48-24Z",
+    "run_id": "2026-02-22T04-48-24Z",
+    "timestamp": "2026-02-22T04:48:24.434820+00:00"
+  },
+  "enabled_checks": [
+    {
+      "id": "agents_md_exists",
+      "title": "AGENTS.md exists (cwd)",
+      "description": "Verify AGENTS.md exists in the current working directory.",
+      "priority": 0,
+      "weight": 12.9,
+      "type": "DETERMINISTIC",
+      "scope": "cwd",
+      "execute_required": false,
+      "evaluator_prompt_id": null,
+      "deterministic_rule_id": "agents_exists",
+      "deterministic_rule_params": {},
+      "enabled_by_default": true,
+      "priority_label": "P0",
+      "priority_multiplier": 4
+    },
+    {
+      "id": "plans_md_exists",
+      "title": "Referenced planning markdown exists",
+      "description": "Verify AGENTS.md references a planning markdown file (plan-named or with planning headings) and the referenced file exists.",
+      "priority": 0,
+      "weight": 12.9,
+      "type": "DETERMINISTIC",
+      "scope": "cwd",
+      "execute_required": false,
+      "evaluator_prompt_id": null,
+      "deterministic_rule_id": "plans_reference_exists",
+      "deterministic_rule_params": {},
+      "enabled_by_default": true,
+      "priority_label": "P0",
+      "priority_multiplier": 4
+    },
+    {
+      "id": "agents_md_under_300_lines",
+      "title": "AGENTS.md is under 300 lines",
+      "description": "AGENTS.md must be 300 lines or fewer.",
+      "priority": 1,
+      "weight": 9.68,
+      "type": "DETERMINISTIC",
+      "scope": "cwd",
+      "execute_required": false,
+      "evaluator_prompt_id": null,
+      "deterministic_rule_id": "agents_line_count_under_300",
+      "deterministic_rule_params": {},
+      "enabled_by_default": true,
+      "priority_label": "P1",
+      "priority_multiplier": 3
+    },
+    {
+      "id": "config_toml_exists",
+      "title": "config.toml exists",
+      "description": "config.toml exists at repo root, repo .codex/config.toml, or ~/.codex/config.toml.",
+      "priority": 0,
+      "weight": 12.9,
+      "type": "DETERMINISTIC",
+      "scope": "cwd",
+      "execute_required": false,
+      "evaluator_prompt_id": null,
+      "deterministic_rule_id": "config_toml_exists",
+      "deterministic_rule_params": {},
+      "enabled_by_default": true,
+      "priority_label": "P0",
+      "priority_multiplier": 4
+    },
+    {
+      "id": "project_context_specified",
+      "title": "Project directory context is clear",
+      "description": "AGENTS docs include explicit project paths with short context for what each path is used for.",
+      "priority": 0,
+      "weight": 12.9,
+      "type": "LLM",
+      "scope": "cwd",
+      "execute_required": false,
+      "evaluator_prompt_id": "project_context",
+      "deterministic_rule_id": null,
+      "deterministic_rule_params": {},
+      "enabled_by_default": true,
+      "priority_label": "P0",
+      "priority_multiplier": 4
+    },
+    {
+      "id": "build_test_commands_exist",
+      "title": "Build/test commands are copy-pastable",
+      "description": "AGENTS docs or referenced skills provide concrete build/test commands with no placeholders.",
+      "priority": 0,
+      "weight": 12.9,
+      "type": "LLM",
+      "scope": "cwd",
+      "execute_required": false,
+      "evaluator_prompt_id": "commands",
+      "deterministic_rule_id": null,
+      "deterministic_rule_params": {},
+      "enabled_by_default": true,
+      "priority_label": "P0",
+      "priority_multiplier": 4
+    },
+    {
+      "id": "dev_build_test_loops_documented",
+      "title": "Dev/build/test loop is documented",
+      "description": "AGENTS docs describe ordering, when to run, and success criteria for one or more dev/build/test loops.",
+      "priority": 0,
+      "weight": 12.9,
+      "type": "LLM",
+      "scope": "cwd",
+      "execute_required": false,
+      "evaluator_prompt_id": "loop_quality",
+      "deterministic_rule_id": null,
+      "deterministic_rule_params": {},
+      "enabled_by_default": true,
+      "priority_label": "P0",
+      "priority_multiplier": 4
+    },
+    {
+      "id": "dev_build_test_loop_execution",
+      "title": "Dev/build/test loop executes",
+      "description": "Execute documented loop (setup/dev/build/test) and validate outcomes.",
+      "priority": 0,
+      "weight": 12.9,
+      "type": "HYBRID",
+      "scope": "cwd",
+      "execute_required": true,
+      "evaluator_prompt_id": "execution_explanation",
+      "deterministic_rule_id": "execution_summary_status",
+      "deterministic_rule_params": {
+        "summary_path": "execution_summary.json"
+      },
+      "enabled_by_default": true,
+      "priority_label": "P0",
+      "priority_multiplier": 4
+    }
+  ],
+  "results": {
+    "agents_md_exists": {
+      "status": "PASS",
+      "rationale": "AGENTS.md exists in the current directory.",
+      "evidence_quotes": [],
+      "recommendations": [],
+      "confidence": 1.0
+    },
+    "plans_md_exists": {
+      "status": "FAIL",
+      "rationale": "Referenced planning markdown file(s) not found: /Users/matthewmaggio/claw-dash/SKILL.md, /Users/matthewmaggio/claw-dash/AGENTS.md/PLANS.md.",
+      "evidence_quotes": [
+        {
+          "path": "/Users/matthewmaggio/claw-dash/AGENTS.md",
+          "quote": "A skill is a set of local instructions to follow that is stored in a `SKILL.md` file. Below is the list of skills that can be used. Each entry includes a name, description, and file path so you can open the source for full instructions when"
+        },
+        {
+          "path": "/Users/matthewmaggio/claw-dash/AGENTS.md",
+          "quote": "- brainstorming: You MUST use this before any creative work - creating features, building components, adding functionality, or modifying behavior. Explores user intent, requirements and design before implementation. (file: /Users/matthewmag"
+        },
+        {
+          "path": "/Users/matthewmaggio/claw-dash/AGENTS.md",
+          "quote": "- clawddocs: Clawdbot documentation expert with decision tree navigation, search scripts, doc fetching, version tracking, config snippets for all Clawdbot features (file: /Users/matthewmaggio/.agents/skills/clawddocs/SKILL.md)"
+        }
+      ],
+      "recommendations": [
+        "Create the referenced planning markdown file(s)."
+      ],
+      "confidence": 1.0
+    },
+    "agents_md_under_300_lines": {
+      "status": "FAIL",
+      "rationale": "AGENTS.md has 303 lines (> 300).",
+      "evidence_quotes": [],
+      "recommendations": [
+        "Trim AGENTS.md to 300 lines or fewer."
+      ],
+      "confidence": 1.0
+    },
+    "config_toml_exists": {
+      "status": "PASS",
+      "rationale": "config.toml found at: /Users/matthewmaggio/.codex/config.toml.",
+      "evidence_quotes": [],
+      "recommendations": [],
+      "confidence": 1.0
+    },
+    "project_context_specified": {
+      "status": "WARN",
+      "rationale": "AGENTS.md includes explicit absolute paths for skills and explains their purpose, but it does not clearly document repository directories/files and their project-specific roles.",
+      "evidence_quotes": [
+        {
+          "path": "/Users/matthewmaggio/claw-dash/AGENTS.md",
+          "quote": "A skill is a set of local instructions to follow that is stored in a `SKILL.md` file."
+        },
+        {
+          "path": "/Users/matthewmaggio/claw-dash/AGENTS.md",
+          "quote": "- codex-readiness-unit-test: Run the Codex Readiness unit test report. Use when you need deterministic checks plus in-session LLM evals for AGENTS.md/PLANS.md. (file: /Users/matthewmaggio/.codex/skills/codex-readiness-unit-test/SKILL.md)"
+        }
+      ],
+      "recommendations": [
+        "Add a short project-context section with repository paths (for example src/, scripts/, docs/, package.json) and what each is used for."
+      ],
+      "confidence": 0.74
+    },
+    "build_test_commands_exist": {
+      "status": "WARN",
+      "rationale": "The docs contain copy-pastable commands for this readiness skill, but they do not provide clear project build/test commands for the current repository.",
+      "evidence_quotes": [
+        {
+          "path": "/Users/matthewmaggio/.codex/skills/codex-readiness-unit-test/SKILL.md",
+          "quote": "- `python skills/codex-readiness-unit-test/bin/deterministic_rules.py`"
+        },
+        {
+          "path": "/Users/matthewmaggio/claw-dash/AGENTS.md",
+          "quote": "- When tests exist, run them after changes and verify they pass"
+        }
+      ],
+      "recommendations": [
+        "Document repository-specific commands explicitly (for example `npm run build`, `npm run lint`, and any canonical test command) in AGENTS.md or a referenced project plan."
+      ],
+      "confidence": 0.79
+    },
+    "dev_build_test_loops_documented": {
+      "status": "WARN",
+      "rationale": "AGENTS.md gives general workflow and testing expectations, but it does not document a concrete dev/build/test loop with command order and explicit success criteria.",
+      "evidence_quotes": [
+        {
+          "path": "/Users/matthewmaggio/claw-dash/AGENTS.md",
+          "quote": "For each coding request, follow this process:"
+        },
+        {
+          "path": "/Users/matthewmaggio/claw-dash/AGENTS.md",
+          "quote": "- When tests exist, run them after changes and verify they pass"
+        }
+      ],
+      "recommendations": [
+        "Add one explicit loop with ordered commands (dev -> build -> test/lint), when to run it, and what output indicates success."
+      ],
+      "confidence": 0.77
+    },
+    "dev_build_test_loop_execution": {
+      "status": "PASS",
+      "rationale": "Executed `npm run build` and `npm run lint` in `/Users/matthewmaggio/claw-dash`; both commands exited 0 with no timeout exceedances, so execution status is PASS.",
+      "evidence_quotes": [
+        {
+          "path": "/Users/matthewmaggio/claw-dash/.codex-readiness-unit-test/2026-02-22T04-48-24Z/execution_summary.json",
+          "quote": "\"cmd\": \"npm run build\",\n      \"status\": \"PASS\",\n      \"exit_code\": 0"
+        },
+        {
+          "path": "/Users/matthewmaggio/claw-dash/.codex-readiness-unit-test/2026-02-22T04-48-24Z/execution_summary.json",
+          "quote": "\"cmd\": \"npm run lint\",\n      \"status\": \"PASS\",\n      \"exit_code\": 0"
+        }
+      ],
+      "recommendations": [],
+      "confidence": 0.93
+    }
+  },
+  "execution_summary": {
+    "plan_path": "/Users/matthewmaggio/claw-dash/.codex-readiness-unit-test/2026-02-22T04-48-24Z/plan.json",
+    "project_dir": "/Users/matthewmaggio/claw-dash",
+    "cwd": "/Users/matthewmaggio/claw-dash",
+    "soft_timeout_seconds": 600,
+    "hard_timeout_multiplier": 3,
+    "steps": [
+      {
+        "cmd": "npm run build",
+        "status": "PASS",
+        "exit_code": 0,
+        "duration_seconds": 8.82,
+        "soft_timeout_seconds": 600,
+        "hard_timeout_seconds": 1800,
+        "soft_timeout_exceeded": false,
+        "hard_timeout_exceeded": false,
+        "log_path": "/Users/matthewmaggio/claw-dash/.codex-readiness-unit-test/2026-02-22T04-48-24Z/logs/01-build.log",
+        "started_at": "2026-02-22T04:50:46.593946+00:00",
+        "ended_at": "2026-02-22T04:50:55.409612+00:00",
+        "label": "build",
+        "denylisted": false
+      },
+      {
+        "cmd": "npm run lint",
+        "status": "PASS",
+        "exit_code": 0,
+        "duration_seconds": 4.13,
+        "soft_timeout_seconds": 600,
+        "hard_timeout_seconds": 1800,
+        "soft_timeout_exceeded": false,
+        "hard_timeout_exceeded": false,
+        "log_path": "/Users/matthewmaggio/claw-dash/.codex-readiness-unit-test/2026-02-22T04-48-24Z/logs/02-lint.log",
+        "started_at": "2026-02-22T04:50:55.409847+00:00",
+        "ended_at": "2026-02-22T04:50:59.540534+00:00",
+        "label": "lint",
+        "denylisted": false
+      }
+    ],
+    "overall_status": "PASS",
+    "started_at": "2026-02-22T04:50:46.593946+00:00",
+    "ended_at": "2026-02-22T04:50:59.540534+00:00"
+  },
+  "scorecard": {
+    "score_total_raw": 58.06,
+    "score_total": 58,
+    "per_check_contributions": {
+      "agents_md_exists": {
+        "status": "PASS",
+        "weight": 12.9,
+        "contribution": 12.9,
+        "priority": 0,
+        "priority_label": "P0"
+      },
+      "plans_md_exists": {
+        "status": "FAIL",
+        "weight": 12.9,
+        "contribution": 0.0,
+        "priority": 0,
+        "priority_label": "P0"
+      },
+      "agents_md_under_300_lines": {
+        "status": "FAIL",
+        "weight": 9.68,
+        "contribution": 0.0,
+        "priority": 1,
+        "priority_label": "P1"
+      },
+      "config_toml_exists": {
+        "status": "PASS",
+        "weight": 12.9,
+        "contribution": 12.9,
+        "priority": 0,
+        "priority_label": "P0"
+      },
+      "project_context_specified": {
+        "status": "WARN",
+        "weight": 12.9,
+        "contribution": 6.45,
+        "priority": 0,
+        "priority_label": "P0"
+      },
+      "build_test_commands_exist": {
+        "status": "WARN",
+        "weight": 12.9,
+        "contribution": 6.45,
+        "priority": 0,
+        "priority_label": "P0"
+      },
+      "dev_build_test_loops_documented": {
+        "status": "WARN",
+        "weight": 12.9,
+        "contribution": 6.45,
+        "priority": 0,
+        "priority_label": "P0"
+      },
+      "dev_build_test_loop_execution": {
+        "status": "PASS",
+        "weight": 12.9,
+        "contribution": 12.9,
+        "priority": 0,
+        "priority_label": "P0"
+      }
+    },
+    "counts": {
+      "PASS": 3,
+      "WARN": 3,
+      "FAIL": 2,
+      "NOT_RUN": 0
+    },
+    "overall_status": "FAIL"
+  }
+}

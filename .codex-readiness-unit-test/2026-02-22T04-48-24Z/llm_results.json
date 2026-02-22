@@ -1,0 +1,72 @@
+{
+  "project_context_specified": {
+    "status": "WARN",
+    "rationale": "AGENTS.md includes explicit absolute paths for skills and explains their purpose, but it does not clearly document repository directories/files and their project-specific roles.",
+    "evidence_quotes": [
+      {
+        "path": "/Users/matthewmaggio/claw-dash/AGENTS.md",
+        "quote": "A skill is a set of local instructions to follow that is stored in a `SKILL.md` file."
+      },
+      {
+        "path": "/Users/matthewmaggio/claw-dash/AGENTS.md",
+        "quote": "- codex-readiness-unit-test: Run the Codex Readiness unit test report. Use when you need deterministic checks plus in-session LLM evals for AGENTS.md/PLANS.md. (file: /Users/matthewmaggio/.codex/skills/codex-readiness-unit-test/SKILL.md)"
+      }
+    ],
+    "recommendations": [
+      "Add a short project-context section with repository paths (for example src/, scripts/, docs/, package.json) and what each is used for."
+    ],
+    "confidence": 0.74
+  },
+  "build_test_commands_exist": {
+    "status": "WARN",
+    "rationale": "The docs contain copy-pastable commands for this readiness skill, but they do not provide clear project build/test commands for the current repository.",
+    "evidence_quotes": [
+      {
+        "path": "/Users/matthewmaggio/.codex/skills/codex-readiness-unit-test/SKILL.md",
+        "quote": "- `python skills/codex-readiness-unit-test/bin/deterministic_rules.py`"
+      },
+      {
+        "path": "/Users/matthewmaggio/claw-dash/AGENTS.md",
+        "quote": "- When tests exist, run them after changes and verify they pass"
+      }
+    ],
+    "recommendations": [
+      "Document repository-specific commands explicitly (for example `npm run build`, `npm run lint`, and any canonical test command) in AGENTS.md or a referenced project plan."
+    ],
+    "confidence": 0.79
+  },
+  "dev_build_test_loops_documented": {
+    "status": "WARN",
+    "rationale": "AGENTS.md gives general workflow and testing expectations, but it does not document a concrete dev/build/test loop with command order and explicit success criteria.",
+    "evidence_quotes": [
+      {
+        "path": "/Users/matthewmaggio/claw-dash/AGENTS.md",
+        "quote": "For each coding request, follow this process:"
+      },
+      {
+        "path": "/Users/matthewmaggio/claw-dash/AGENTS.md",
+        "quote": "- When tests exist, run them after changes and verify they pass"
+      }
+    ],
+    "recommendations": [
+      "Add one explicit loop with ordered commands (dev -> build -> test/lint), when to run it, and what output indicates success."
+    ],
+    "confidence": 0.77
+  },
+  "dev_build_test_loop_execution": {
+    "status": "PASS",
+    "rationale": "Executed `npm run build` and `npm run lint` in `/Users/matthewmaggio/claw-dash`; both commands exited 0 with no timeout exceedances, so execution status is PASS.",
+    "evidence_quotes": [
+      {
+        "path": "/Users/matthewmaggio/claw-dash/.codex-readiness-unit-test/2026-02-22T04-48-24Z/execution_summary.json",
+        "quote": "\"cmd\": \"npm run build\",\n      \"status\": \"PASS\",\n      \"exit_code\": 0"
+      },
+      {
+        "path": "/Users/matthewmaggio/claw-dash/.codex-readiness-unit-test/2026-02-22T04-48-24Z/execution_summary.json",
+        "quote": "\"cmd\": \"npm run lint\",\n      \"status\": \"PASS\",\n      \"exit_code\": 0"
+      }
+    ],
+    "recommendations": [],
+    "confidence": 0.93
+  }
+}

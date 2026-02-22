@@ -1,0 +1,58 @@
+{
+  "results": {
+    "agents_md_exists": {
+      "status": "PASS",
+      "rationale": "AGENTS.md exists in the current directory.",
+      "evidence_quotes": [],
+      "recommendations": [],
+      "confidence": 1.0
+    },
+    "plans_md_exists": {
+      "status": "FAIL",
+      "rationale": "Referenced planning markdown file(s) not found: /Users/matthewmaggio/claw-dash/SKILL.md, /Users/matthewmaggio/claw-dash/AGENTS.md/PLANS.md.",
+      "evidence_quotes": [
+        {
+          "path": "/Users/matthewmaggio/claw-dash/AGENTS.md",
+          "quote": "A skill is a set of local instructions to follow that is stored in a `SKILL.md` file. Below is the list of skills that can be used. Each entry includes a name, description, and file path so you can open the source for full instructions when"
+        },
+        {
+          "path": "/Users/matthewmaggio/claw-dash/AGENTS.md",
+          "quote": "- brainstorming: You MUST use this before any creative work - creating features, building components, adding functionality, or modifying behavior. Explores user intent, requirements and design before implementation. (file: /Users/matthewmag"
+        },
+        {
+          "path": "/Users/matthewmaggio/claw-dash/AGENTS.md",
+          "quote": "- clawddocs: Clawdbot documentation expert with decision tree navigation, search scripts, doc fetching, version tracking, config snippets for all Clawdbot features (file: /Users/matthewmaggio/.agents/skills/clawddocs/SKILL.md)"
+        }
+      ],
+      "recommendations": [
+        "Create the referenced planning markdown file(s)."
+      ],
+      "confidence": 1.0
+    },
+    "agents_md_under_300_lines": {
+      "status": "FAIL",
+      "rationale": "AGENTS.md has 303 lines (> 300).",
+      "evidence_quotes": [],
+      "recommendations": [
+        "Trim AGENTS.md to 300 lines or fewer."
+      ],
+      "confidence": 1.0
+    },
+    "config_toml_exists": {
+      "status": "PASS",
+      "rationale": "config.toml found at: /Users/matthewmaggio/.codex/config.toml.",
+      "evidence_quotes": [],
+      "recommendations": [],
+      "confidence": 1.0
+    },
+    "dev_build_test_loop_execution": {
+      "status": "NOT_RUN",
+      "rationale": "Execution summary not found; execution was not run.",
+      "evidence_quotes": [],
+      "recommendations": [
+        "Run execute mode to validate the documented dev/build/test loop."
+      ],
+      "confidence": 1.0
+    }
+  }
+}

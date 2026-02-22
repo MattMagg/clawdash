@@ -1,0 +1,8 @@
+{
+  "cwd": "/Users/matthewmaggio/claw-dash",
+  "commands": [
+    {"label": "build", "cmd": "npm run build"},
+    {"label": "lint", "cmd": "npm run lint"}
+  ],
+  "env": {}
+}

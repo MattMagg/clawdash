@@ -1,0 +1,42 @@
+{
+  "plan_path": "/Users/matthewmaggio/claw-dash/.codex-readiness-unit-test/2026-02-22T04-48-24Z/plan.json",
+  "project_dir": "/Users/matthewmaggio/claw-dash",
+  "cwd": "/Users/matthewmaggio/claw-dash",
+  "soft_timeout_seconds": 600,
+  "hard_timeout_multiplier": 3,
+  "steps": [
+    {
+      "cmd": "npm run build",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_seconds": 8.82,
+      "soft_timeout_seconds": 600,
+      "hard_timeout_seconds": 1800,
+      "soft_timeout_exceeded": false,
+      "hard_timeout_exceeded": false,
+      "log_path": "/Users/matthewmaggio/claw-dash/.codex-readiness-unit-test/2026-02-22T04-48-24Z/logs/01-build.log",
+      "started_at": "2026-02-22T04:50:46.593946+00:00",
+      "ended_at": "2026-02-22T04:50:55.409612+00:00",
+      "label": "build",
+      "denylisted": false
+    },
+    {
+      "cmd": "npm run lint",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_seconds": 4.13,
+      "soft_timeout_seconds": 600,
+      "hard_timeout_seconds": 1800,
+      "soft_timeout_exceeded": false,
+      "hard_timeout_exceeded": false,
+      "log_path": "/Users/matthewmaggio/claw-dash/.codex-readiness-unit-test/2026-02-22T04-48-24Z/logs/02-lint.log",
+      "started_at": "2026-02-22T04:50:55.409847+00:00",
+      "ended_at": "2026-02-22T04:50:59.540534+00:00",
+      "label": "lint",
+      "denylisted": false
+    }
+  ],
+  "overall_status": "PASS",
+  "started_at": "2026-02-22T04:50:46.593946+00:00",
+  "ended_at": "2026-02-22T04:50:59.540534+00:00"
+}

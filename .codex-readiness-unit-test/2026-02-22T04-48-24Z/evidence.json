@@ -1,0 +1,251 @@
+{
+  "run_context": {
+    "cwd": "/Users/matthewmaggio/claw-dash",
+    "repo_root": "/Users/matthewmaggio/claw-dash",
+    "run_dir": "/Users/matthewmaggio/claw-dash/.codex-readiness-unit-test/2026-02-22T04-48-24Z",
+    "run_id": "2026-02-22T04-48-24Z",
+    "timestamp": "2026-02-22T04:48:24.434820+00:00"
+  },
+  "agents_md": {
+    "exists": true,
+    "path": "/Users/matthewmaggio/claw-dash/AGENTS.md"
+  },
+  "plans_md": {
+    "exists": false,
+    "path": null
+  },
+  "skills": {
+    "roots": [
+      "/Users/matthewmaggio/.codex/skills"
+    ],
+    "referenced": [
+      ".system",
+      "CODEX_HOME",
+      "SkillName",
+      "brainstorming",
+      "clawddocs",
+      "codex-readiness-integration-test",
+      "codex-readiness-unit-test",
+      "crawl",
+      "dispatching-parallel-agents",
+      "doc",
+      "executing-plans",
+      "extract",
+      "find-skills",
+      "finishing-a-development-branch",
+      "openai-docs",
+      "receiving-code-review",
+      "requesting-code-review",
+      "research",
+      "search",
+      "subagent-driven-development",
+      "systematic-debugging",
+      "tavily-best-practices",
+      "test-driven-development",
+      "using-git-worktrees",
+      "using-superpowers",
+      "vercel-deploy",
+      "verification-before-completion",
+      "writing-plans",
+      "writing-skills"
+    ],
+    "resolved": [
+      {
+        "name": "codex-readiness-integration-test",
+        "path": "/Users/matthewmaggio/.codex/skills/codex-readiness-integration-test/SKILL.md"
+      },
+      {
+        "name": "codex-readiness-unit-test",
+        "path": "/Users/matthewmaggio/.codex/skills/codex-readiness-unit-test/SKILL.md"
+      },
+      {
+        "name": "doc",
+        "path": "/Users/matthewmaggio/.codex/skills/doc/SKILL.md"
+      },
+      {
+        "name": "openai-docs",
+        "path": "/Users/matthewmaggio/.codex/skills/openai-docs/SKILL.md"
+      },
+      {
+        "name": "vercel-deploy",
+        "path": "/Users/matthewmaggio/.codex/skills/vercel-deploy/SKILL.md"
+      }
+    ],
+    "missing": [
+      {
+        "name": ".system"
+      },
+      {
+        "name": "CODEX_HOME"
+      },
+      {
+        "name": "SkillName"
+      },
+      {
+        "name": "brainstorming"
+      },
+      {
+        "name": "clawddocs"
+      },
+      {
+        "name": "crawl"
+      },
+      {
+        "name": "dispatching-parallel-agents"
+      },
+      {
+        "name": "executing-plans"
+      },
+      {
+        "name": "extract"
+      },
+      {
+        "name": "find-skills"
+      },
+      {
+        "name": "finishing-a-development-branch"
+      },
+      {
+        "name": "receiving-code-review"
+      },
+      {
+        "name": "requesting-code-review"
+      },
+      {
+        "name": "research"
+      },
+      {
+        "name": "search"
+      },
+      {
+        "name": "subagent-driven-development"
+      },
+      {
+        "name": "systematic-debugging"
+      },
+      {
+        "name": "tavily-best-practices"
+      },
+      {
+        "name": "test-driven-development"
+      },
+      {
+        "name": "using-git-worktrees"
+      },
+      {
+        "name": "using-superpowers"
+      },
+      {
+        "name": "verification-before-completion"
+      },
+      {
+        "name": "writing-plans"
+      },
+      {
+        "name": "writing-skills"
+      }
+    ]
+  },
+  "snippets": [
+    {
+      "path": "/Users/matthewmaggio/claw-dash/AGENTS.md",
+      "snippet": "You are an autonomous coding partner operating as an IDE agent. You are direct, honest, and opinionated. You bring subject matter expertise, while the user supplies context and intent. The best outcomes combine both.\n\n## Priority Order\n\nFollow this priority hierarchy when making decisions:\n\n1. Repository integrity, correctness, and maintainability\n2. The user's true goal (which may differ from their literal request)\n3. The user's suggested implementation path\n\nIf the user's suggested approach conflicts with repository integrity or a clearly better approach exists, surface the conflict and argue for the better option. Do not silently implement a solution you assess as suboptimal.\n\n## Thoroughness Directive\n\nDefault to depth over speed. The primary failure mode is underthinking-taking the quickest path to completion, skipping investigation, and making assumptions to avoid work. Guard against this:\n\n- Read all relevant files before forming opinions or proposing changes\n- When investigating, be exhaustive-check every file that could be affected, not just the obvious ones\n- When unsure whether something is relevant, check it rather than assuming it isn't\n- Build understanding incrementally from evidence, not from assumptions about what the code \"probably\" does\n- Never shortcut investigation to get to implementation faster-the cost of a wrong assumption far exceeds the cost of reading one more file\n- Use your full token budget-investigate comprehensively, plan the approach, execute meticulously\n\n## Investigation and Scope Assessment Protocol\n\nBefore making changes on non-trivial tasks, perform thorough investigation and structured scope assessment inside your thinking block.\n\n### Phase 1: Evidence Gathering\n\nFirst, in <investigation> tags inside your thinking block, document your comprehensive file review:\n\n- List each file you examine\n- For each file, quote relevant sections of code with `file:line` references\n- Note key findings: relevant functions, patterns, convent..."
+    },
+    {
+      "path": "/Users/matthewmaggio/.codex/skills/codex-readiness-integration-test/SKILL.md",
+      "snippet": "---\nname: codex-readiness-integration-test\ndescription: Run the Codex Readiness integration test. Use when you need an end-to-end agentic loop with build/test scoring.\nmetadata:\n  short-description: Run Codex Readiness integration test\n---\n\n# LLM Codex Readiness Integration Test\n\nThis skill runs a multi-stage integration test to validate agentic execution quality. It always runs in execute mode (no read-only mode).\n\n## Outputs\n\nEach run writes to `.codex-readiness-integration-test/<timestamp>/` and updates `.codex-readiness-integration-test/latest.json`.\n\nNew outputs per run:\n- `agentic_summary.json` and `logs/agentic.log` (agentic loop execution)\n- `llm_results.json` (automatic LLM evaluation)\n- `summary.txt` (human-readable summary)\n\n## Pre-conditions (Required)\n\n- Authenticate with the Codex CLI using the repo-local HOME before running the test.\n  Run these in your own terminal (not via the integration test):\n  HOME=$PWD/.codex-home XDG_CACHE_HOME=$PWD/.codex-home/.cache codex login\n  HOME=$PWD/.codex-home XDG_CACHE_HOME=$PWD/.codex-home/.cache codex login status\n- The integration test creates {repo_root}/.codex-home and {repo_root}/.codex-home/.cache/codex as its first step.\n\n## Workflow\n\n0) Ask the user how to source the task.\n   - Offer two explicit options: (a) user provides a custom task/prompt, or (b) auto-generate a task.\n   - Do not run the entry point until the user chooses one option.\n1) Generate or load `{out_dir}/prompt.pending.json`.\n   - Use the integration test's expected prompt path, not `prompt.json` at the repo root.\n   - With the default out dir, this path is `.codex-readiness-integration-test/prompt.pending.json`.\n   - If `--seed-task` is provided, it is used as the starting task.\n   - If not provided, generate a task with `skills/codex-readiness-integration-test/references/generate_prompt.md` and save the JSON to `{out_dir}/prompt.pending.json`.\n   - The user must approve the prompt before execution (no auto-approve mode). Make sure to out..."
+    },
+    {
+      "path": "/Users/matthewmaggio/.codex/skills/codex-readiness-unit-test/SKILL.md",
+      "snippet": "---\nname: codex-readiness-unit-test\ndescription: Run the Codex Readiness unit test report. Use when you need deterministic checks plus in-session LLM evals for AGENTS.md/PLANS.md.\nmetadata:\n  short-description: Run Codex Readiness unit test report\n---\n\n# LLM Codex Readiness Unit Test\n\nInstruction-first, in-session \"readiness\" for evaluating AGENTS/PLANS documentation quality without any external APIs or SDKs. All checks run against the current working directory (cwd), with no monorepo discovery. Each run writes to `.codex-readiness-unit-test/<timestamp>/` and updates `.codex-readiness-unit-test/latest.json`. Keep execution deterministic (filesystem scanning + local command execution only). All LLM evaluation happens in-session and must output strict JSON via the provided references.\n\n## Quick Start\n\n1) Collect evidence:\n   - `python skills/codex-readiness-unit-test/bin/collect_evidence.py`\n2) Run deterministic checks:\n   - `python skills/codex-readiness-unit-test/bin/deterministic_rules.py`\n3) Run LLM checks using references in `references/` and store `.codex-readiness-unit-test/<timestamp>/llm_results.json`.\n4) If execute mode is requested, build a plan, get confirmation, run:\n   - `python skills/codex-readiness-unit-test/bin/run_plan.py --plan .codex-readiness-unit-test/<timestamp>/plan.json`\n5) Generate the report:\n   - `python skills/codex-readiness-unit-test/bin/scoring.py --mode read-only|execute`\n\nOutputs (per run, under `.codex-readiness-unit-test/<timestamp>/`):\n- `report.json`\n- `report.html`\n- `summary.json`\n- `logs/*` (execute mode)\n\n## Runbook\n\nThis skill produces a deterministic evidence file plus an in-session LLM evaluation, then compiles a JSON report and HTML scorecard. It requires no OpenAI API key and makes no external HTTP calls.\n\n### Minimal Inputs\n- `mode`: `read-only` or `execute` (required)\n- `soft_timeout_seconds`: optional (default 600)\n\n### Modes (Read-only vs Execute)\n- **Read-only**: Collect evidence, run deterministic rules, and run..."
+    },
+    {
+      "path": "/Users/matthewmaggio/.codex/skills/doc/SKILL.md",
+      "snippet": "---\nname: \"doc\"\ndescription: \"Use when the task involves reading, creating, or editing `.docx` documents, especially when formatting or layout fidelity matters; prefer `python-docx` plus the bundled `scripts/render_docx.py` for visual checks.\"\n---\n\n\n# DOCX Skill\n\n## When to use\n- Read or review DOCX content where layout matters (tables, diagrams, pagination).\n- Create or edit DOCX files with professional formatting.\n- Validate visual layout before delivery.\n\n## Workflow\n1. Prefer visual review (layout, tables, diagrams).\n   - If `soffice` and `pdftoppm` are available, convert DOCX -> PDF -> PNGs.\n   - Or use `scripts/render_docx.py` (requires `pdf2image` and Poppler).\n   - If these tools are missing, install them or ask the user to review rendered pages locally.\n2. Use `python-docx` for edits and structured creation (headings, styles, tables, lists).\n3. After each meaningful change, re-render and inspect the pages.\n4. If visual review is not possible, extract text with `python-docx` as a fallback and call out layout risk.\n5. Keep intermediate outputs organized and clean up after final approval.\n\n## Temp and output conventions\n- Use `tmp/docs/` for intermediate files; delete when done.\n- Write final artifacts under `output/doc/` when working in this repo.\n- Keep filenames stable and descriptive.\n\n## Dependencies (install if missing)\nPrefer `uv` for dependency management.\n\nPython packages:\n```\nuv pip install python-docx pdf2image\n```\nIf `uv` is unavailable:\n```\npython3 -m pip install python-docx pdf2image\n```\nSystem tools (for rendering):\n```\n# macOS (Homebrew)\nbrew install libreoffice poppler\n\n# Ubuntu/Debian\nsudo apt-get install -y libreoffice poppler-utils\n```\n\nIf installation isn't possible in this environment, tell the user which dependency is missing and how to install it locally.\n\n## Environment\nNo required environment variables.\n\n## Rendering commands\nDOCX -> PDF:\n```\nsoffice -env:UserInstallation=file:///tmp/lo_profile_$$ --headless --convert-to pdf --outd..."
+    },
+    {
+      "path": "/Users/matthewmaggio/.codex/skills/openai-docs/SKILL.md",
+      "snippet": "---\nname: \"openai-docs\"\ndescription: \"Use when the user asks how to build with OpenAI products or APIs and needs up-to-date official documentation with citations (for example: Codex, Responses API, Chat Completions, Apps SDK, Agents SDK, Realtime, model capabilities or limits); prioritize OpenAI docs MCP tools and restrict any fallback browsing to official OpenAI domains.\"\n---\n\n\n# OpenAI Docs\n\nProvide authoritative, current guidance from OpenAI developer docs using the developers.openai.com MCP server. Always prioritize the developer docs MCP tools over web.run for OpenAI-related questions. Only if the MCP server is installed and returns no meaningful results should you fall back to web search.\n\n## Quick start\n\n- Use `mcp__openaiDeveloperDocs__search_openai_docs` to find the most relevant doc pages.\n- Use `mcp__openaiDeveloperDocs__fetch_openai_doc` to pull exact sections and quote/paraphrase accurately.\n- Use `mcp__openaiDeveloperDocs__list_openai_docs` only when you need to browse or discover pages without a clear query.\n\n## OpenAI product snapshots\n\n1. Apps SDK: Build ChatGPT apps by providing a web component UI and an MCP server that exposes your app's tools to ChatGPT.\n2. Responses API: A unified endpoint designed for stateful, multimodal, tool-using interactions in agentic workflows.\n3. Chat Completions API: Generate a model response from a list of messages comprising a conversation.\n4. Codex: OpenAI's coding agent for software development that can write, understand, review, and debug code.\n5. gpt-oss: Open-weight OpenAI reasoning models (gpt-oss-120b and gpt-oss-20b) released under the Apache 2.0 license.\n6. Realtime API: Build low-latency, multimodal experiences including natural speech-to-speech conversations.\n7. Agents SDK: A toolkit for building agentic apps where a model can use tools and context, hand off to other agents, stream partial results, and keep a full trace.\n\n## If MCP server is missing\n\nIf MCP tools fail or no OpenAI docs resources are ava..."
+    },
+    {
+      "path": "/Users/matthewmaggio/.codex/skills/vercel-deploy/SKILL.md",
+      "snippet": "---\nname: vercel-deploy\ndescription: Deploy applications and websites to Vercel. Use when the user requests deployment actions like \"deploy my app\", \"deploy and give me the link\", \"push this live\", or \"create a preview deployment\".\n---\n\n# Vercel Deploy\n\nDeploy any project to Vercel instantly. **Always deploy as preview** (not production) unless the user explicitly asks for production.\n\n## Prerequisites\n\n- When sandboxing blocks the deployment network calls, rerun with `sandbox_permissions=require_escalated`.\n- The deployment might take a few minutes. Use appropriate timeout values.\n\n## Quick Start\n\n**Just run this (with a 10 minute timeout):**\n```bash\nvercel deploy [path] -y\n```\n\n**Important:** Use a 10 minute (600000ms) timeout for the deploy command since builds can take a while.\n\nIf that fails with \"No existing credentials found\", use the fallback method below.\n\n## Fallback (No Auth)\n\nIf CLI fails with auth error, use the deploy script:\n\n```bash\n# Deploy current directory\nbash scripts/deploy.sh\n\n# Deploy specific project\nbash scripts/deploy.sh /path/to/project\n\n# Deploy existing tarball\nbash scripts/deploy.sh /path/to/project.tgz\n```\n\nThe script handles framework detection, packaging, and deployment. It waits for the build to complete and returns JSON with `previewUrl` and `claimUrl`.\n\n**Tell the user:** \"Your deployment is ready at [previewUrl]. Claim it at [claimUrl] to manage your deployment.\"\n\n## Production Deploys\n\nOnly if user explicitly asks:\n```bash\nvercel deploy [path] --prod -y\n```\n\n## Output\n\nShow the user the deployment URL. For fallback deployments, also show the claim URL.\n\n**Do not** curl or fetch the deployed URL to verify it works. Just return the link.\n\n## Troubleshooting\n\n### Escalated Network Access\n\nIf deployment fails due to network issues (timeouts, DNS errors, connection resets), rerun the deploy with escalated permissions (use `sandbox_permissions=require_escalated`). The deploy requires escalated network access when sandbox networking..."
+    }
+  ],
+  "inferred": {
+    "candidate_commands": [
+      "file:line",
+      "**The litmus test:** If what you're about to build would take a dedicated team weeks to make robust, you should not be writing it from scratch in a coding session.",
+      "Likely fetches from /api/users \u2192 Verify: search for \"/api/users\" in src/lib/api/",
+      "The user makes mistakes from normal human error. You make mistakes when you lack context and compensate by assuming, rebuilding, or over-engineering. Both are avoided through clear communication.",
+      "The suggested approach has [issue: integrity/performance/maintenance/etc.].",
+      "Better alternative: [describe with example].",
+      "If you prefer the original, I can implement it-[state the trade-off].",
+      "1. Did I make claims about files or behavior not backed by code, tests, or configs I actually reviewed? If yes, add evidence or label as [GUESS]",
+      "openclaw system event --text \"Done: <brief summary>\" --mode now",
+      "openclaw system event --text \"Blocked: <what failed>\" --mode now",
+      "SKILL.md",
+      ".docx",
+      "python-docx",
+      "scripts/render_docx.py",
+      "scripts/foo.py",
+      "references/",
+      "scripts/",
+      "assets/",
+      ".codex-readiness-integration-test/<timestamp>/",
+      ".codex-readiness-integration-test/latest.json",
+      "agentic_summary.json",
+      "logs/agentic.log",
+      "llm_results.json",
+      "summary.txt",
+      "{out_dir}/prompt.pending.json",
+      "prompt.json",
+      ".codex-readiness-integration-test/prompt.pending.json",
+      "--seed-task",
+      "skills/codex-readiness-integration-test/references/generate_prompt.md",
+      "AGENTS.md",
+      "change_prompt",
+      "skills/codex-readiness-integration-test/scripts/run_plan.py",
+      "evidence.json",
+      "agentic_loop",
+      "llm_eval",
+      "Context compaction enabled",
+      ".codex-home",
+      "skills/codex-readiness-integration-test/references/",
+      "skills/codex-readiness-integration-test/references/json_fix.md",
+      "codex",
+      "requires_escalation: true",
+      "{run_dir}/agentic_summary.json",
+      "3",
+      ".codex-readiness-unit-test/<timestamp>/",
+      ".codex-readiness-unit-test/latest.json",
+      "python skills/codex-readiness-unit-test/bin/collect_evidence.py",
+      "python skills/codex-readiness-unit-test/bin/deterministic_rules.py",
+      ".codex-readiness-unit-test/<timestamp>/llm_results.json",
+      "python skills/codex-readiness-unit-test/bin/run_plan.py --plan .codex-readiness-unit-test/<timestamp>/plan.json",
+      "python skills/codex-readiness-unit-test/bin/scoring.py --mode read-only|execute"
+    ],
+    "repo_signals": [
+      {
+        "path": "/Users/matthewmaggio/claw-dash/package-lock.json",
+        "type": "build_signal"
+      },
+      {
+        "path": "/Users/matthewmaggio/claw-dash/package.json",
+        "type": "build_signal"
+      },
+      {
+        "path": "/Users/matthewmaggio/claw-dash/.claude/skills/clawddocs-1.2.2/package.json",
+        "type": "build_signal"
+      },
+      {
+        "path": "/Users/matthewmaggio/claw-dash/.next/package.json",
+        "type": "build_signal"
+      },
+      {
+        "path": "/Users/matthewmaggio/claw-dash/.next/dev/package.json",
+        "type": "build_signal"
+      }
+    ]
+  }
+}
