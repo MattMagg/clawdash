@@ -1,0 +1,27 @@
+{
+  "mcpServers": {
+    "mem0": {
+      "command": "uvx",
+      "args": [
+        "mem0-mcp-server"
+      ],
+      "env": {
+        "MEM0_API_KEY": "m0-jSr8O6MH26ZEr089spV1xkjKSkBMNyTd5Dow6Oou",
+        "MEM0_DEFAULT_USER_ID": "Marketopia"
+      }
+    },
+    "context7": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@upstash/context7-mcp"
+      ],
+      "disabled": false
+    },
+    "tavily": {
+      "type": "http",
+      "url": "https://mcp.tavily.com/mcp/?tavilyApiKey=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",
+      "disabled": false
+    }
+  }
+}

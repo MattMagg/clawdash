@@ -48,19 +48,20 @@ export function EventCard({ event }: EventCardProps) {
   return (
     <div
       className={cn(
-        "flex flex-col gap-1.5 rounded-lg border border-zinc-800/80 bg-zinc-900/80 px-4 py-3 shadow-sm transition-all hover:bg-zinc-800/90 hover:border-zinc-700 relative overflow-hidden ring-1 ring-inset ring-white/5 backdrop-blur-sm",
-        event.severity === "error" && "border-red-900/50 shadow-[inset_0_0_20px_rgba(220,38,38,0.05)] ring-red-500/10",
-        event.severity === "warning" && "border-amber-900/30 shadow-[inset_0_0_20px_rgba(217,119,6,0.05)] ring-amber-500/10"
+        "group/card flex flex-col gap-1.5 rounded-xl border border-zinc-800/80 bg-zinc-900/60 px-5 py-4 shadow-md transition-all duration-300 hover:bg-zinc-800/90 hover:border-zinc-700 relative overflow-hidden backdrop-blur-xl",
+        event.severity === "error" && "border-l-4 border-l-red-500/80 shadow-[inset_0_0_30px_rgba(220,38,38,0.03)]",
+        event.severity === "warning" && "border-l-4 border-l-amber-500/80 shadow-[inset_0_0_30px_rgba(217,119,6,0.03)]",
+        event.severity === "info" && "border-l-4 border-l-zinc-500/50"
       )}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-3">
         {/* Event name */}
-        <span className="font-mono text-sm font-medium text-zinc-200">
+        <span className="font-mono text-sm font-semibold tracking-tight text-zinc-100">
           {event.event}
         </span>
 
         {/* Severity badge */}
-        <Badge className={cn("text-[10px]", severityStyles[event.severity])}>
+        <Badge className={cn("text-[10px] uppercase font-bold tracking-wider", severityStyles[event.severity])}>
           {event.severity}
         </Badge>
 
@@ -68,14 +69,14 @@ export function EventCard({ event }: EventCardProps) {
         {event.agentId && (
           <Badge
             variant="outline"
-            className="border-zinc-700 text-zinc-400 text-[10px]"
+            className="border-zinc-700/80 bg-zinc-800/50 text-zinc-300 text-[10px]"
           >
             {event.agentId}
           </Badge>
         )}
 
         {/* Timestamp */}
-        <span className="ml-auto text-xs text-zinc-500">
+        <span className="ml-auto text-xs font-medium text-zinc-500 transition-colors group-hover/card:text-zinc-400">
           {formatRelativeTime(event.timestamp)}
         </span>
       </div>

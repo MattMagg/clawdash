@@ -54,21 +54,27 @@ function ActivityPageContent() {
   return (
     <>
       {isError ? (
-        <QueryError
-          error={error}
-          label="activity stream"
-          onRetry={() => refetch()}
-        />
-      ) : (
-        <>
-          <Filters
-            filters={filters}
-            onChange={setFilters}
-            agentIds={agentIds}
-            eventTypes={eventTypes}
+        <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
+          <QueryError
+            error={error}
+            label="activity stream"
+            onRetry={() => refetch()}
           />
-          <EventFeed filters={filters} />
-        </>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
+            <Filters
+              filters={filters}
+              onChange={setFilters}
+              agentIds={agentIds}
+              eventTypes={eventTypes}
+            />
+          </div>
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 delay-150 fill-mode-both">
+            <EventFeed filters={filters} />
+          </div>
+        </div>
       )}
     </>
   );
