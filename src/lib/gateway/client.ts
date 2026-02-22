@@ -300,12 +300,21 @@ export class GatewayClient extends EventEmitter {
     return this.request("config.get");
   }
 
-  // chat.inject does NOT exist. Use chat.send.
   async chatSend(params: {
     sessionKey: string;
     message: string;
     label?: string;
     idempotencyKey: string;
+    model?: string;
+    thinkingLevel?: string;
+    workflow?: string;
+    skills?: string[];
+    attachments?: Array<{
+      name: string;
+      type: string;
+      size: number;
+      base64?: string;
+    }>;
   }) {
     return this.request("chat.send", params);
   }

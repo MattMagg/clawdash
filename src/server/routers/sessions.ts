@@ -110,6 +110,18 @@ export const sessionsRouter = router({
         message: z.string(),
         label: z.string().optional(),
         idempotencyKey: z.string(),
+        model: z.string().optional(),
+        thinkingLevel: z.string().optional(),
+        workflow: z.string().optional(),
+        skills: z.array(z.string()).optional(),
+        attachments: z.array(
+          z.object({
+            name: z.string(),
+            type: z.string(),
+            size: z.number(),
+            base64: z.string().optional(),
+          })
+        ).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
