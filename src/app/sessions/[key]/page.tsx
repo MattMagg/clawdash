@@ -74,7 +74,7 @@ export default function SessionWorkspacePage({
   // Error loading history
   if (historyError && !historyLoading) {
     return (
-      <div className="flex h-full flex-col gap-4">
+      <div className="flex h-full flex-col gap-4 p-6">
         <div>
           <h1 className="truncate text-lg font-semibold text-zinc-50">
             {sessionKey}
@@ -89,23 +89,14 @@ export default function SessionWorkspacePage({
     );
   }
 
+  // Determine title for ConfigPanel
   const title = session?.label ?? session?.derivedTitle ?? session?.displayName ?? sessionKey;
 
   return (
-    <div className="flex h-full flex-col gap-4">
-      <div>
-        <h1 className="truncate text-lg font-semibold text-zinc-50">
-          {title}
-        </h1>
-        <p className="font-mono text-xs text-zinc-500">{sessionKey}</p>
-      </div>
-      <div className="min-h-0 flex-1">
-        <SessionWorkspace
-          session={(session ?? { key: sessionKey }) as never}
-          messages={messages as never[]}
-          isLoadingMessages={historyLoading}
-        />
-      </div>
-    </div>
+    <SessionWorkspace
+      session={(session ?? { key: sessionKey, label: title }) as never}
+      messages={messages as never[]}
+      isLoadingMessages={historyLoading}
+    />
   );
 }
