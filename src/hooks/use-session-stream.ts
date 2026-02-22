@@ -9,6 +9,7 @@ import {
   useRef,
   type Dispatch,
 } from "react";
+import { stripRoutingTags } from "@/lib/normalize-content";
 
 // ── Types ───────────────────────────────────────────────────────────────
 
@@ -38,8 +39,8 @@ type StreamAction =
   | { type: "SSE_DISCONNECTED" }
   | { type: "CHAT_DELTA"; runId: string; seq: number; text: string }
   | { type: "CHAT_FINAL"; runId: string; seq: number }
-  | { type: "CHAT_ERROR"; runId: string; errorMessage: string }
-  | { type: "CHAT_ABORTED"; runId: string }
+  | { type: "CHAT_ERROR"; runId: string; seq: number; errorMessage: string }
+  | { type: "CHAT_ABORTED"; runId: string; seq: number }
   | { type: "RESET" };
 
 // ── Reducer ─────────────────────────────────────────────────────────────
@@ -90,6 +91,7 @@ function streamReducer(state: StreamState, action: StreamAction): StreamState {
         activeRunId: null,
         streamingContent: "",
         isStreaming: false,
+        lastCompletedSeq: action.seq,
         error: action.errorMessage,
       };
 
@@ -99,6 +101,7 @@ function streamReducer(state: StreamState, action: StreamAction): StreamState {
         activeRunId: null,
         streamingContent: "",
         isStreaming: false,
+        lastCompletedSeq: action.seq,
       };
 
     case "RESET":
@@ -112,19 +115,21 @@ function streamReducer(state: StreamState, action: StreamAction): StreamState {
 // ── Extract text from delta message ─────────────────────────────────────
 
 function extractDeltaText(message: unknown): string {
-  if (typeof message === "string") return message;
+  if (typeof message === "string") return stripRoutingTags(message);
   if (message && typeof message === "object") {
     const m = message as Record<string, unknown>;
-    if (typeof m.text === "string") return m.text;
+    if (typeof m.text === "string") return stripRoutingTags(m.text);
     // Handle content array shape: [{ type: "text", text: "..." }]
     if (Array.isArray(m.content)) {
-      return m.content
+      return stripRoutingTags(
+        m.content
         .filter(
           (b: unknown) =>
             b && typeof b === "object" && (b as Record<string, unknown>).type === "text"
         )
         .map((b: unknown) => (b as Record<string, unknown>).text ?? "")
-        .join("");
+        .join("")
+      );
     }
   }
   return "";
@@ -199,12 +204,13 @@ export function useSessionStream(sessionKey: string) {
             dispatch({
               type: "CHAT_ERROR",
               runId: data.runId,
+              seq: data.seq,
               errorMessage: data.errorMessage ?? "Stream error",
             });
             break;
 
           case "aborted":
-            dispatch({ type: "CHAT_ABORTED", runId: data.runId });
+            dispatch({ type: "CHAT_ABORTED", runId: data.runId, seq: data.seq });
             break;
         }
       } catch {
@@ -244,3 +250,9 @@ export function useSessionStream(sessionKey: string) {
 
   return { state, dispatch };
 }
+
+export const __testables = {
+  initialState,
+  streamReducer,
+  extractDeltaText,
+};

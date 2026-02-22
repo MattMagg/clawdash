@@ -48,7 +48,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Strip [[routing_tags]] from the beginning of text content.
  * Gateway prepends tags like [[agent:main]] or [[routing:direct]] to payloads.
  */
-function stripRoutingTags(text: string): string {
+export function stripRoutingTags(text: string): string {
   return text.replace(/^\[\[[^\]]*\]\]\s*/g, "");
 }
 
