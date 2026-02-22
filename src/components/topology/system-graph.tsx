@@ -116,7 +116,8 @@ export function SystemGraph({
           target: nodeId,
           style: {
             stroke:
-              job.state.lastStatus === "error" ? "#dc2626" : "#3f3f46",
+              job.state.lastStatus === "error" ? "#ef4444" : "#52525b",
+            strokeWidth: 1.5,
           },
           animated: job.enabled,
         });
@@ -164,7 +165,7 @@ export function SystemGraph({
   );
 
   return (
-    <div className="h-[400px] w-full rounded-xl border border-zinc-800 bg-zinc-900">
+    <div className="h-[400px] w-full rounded-xl border border-zinc-800/80 bg-zinc-950/50 ring-1 ring-inset ring-white/5 relative overflow-hidden shadow-inner">
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -175,7 +176,7 @@ export function SystemGraph({
         minZoom={0.3}
         maxZoom={1.5}
       >
-        <Background color="#27272a" gap={20} />
+        <Background color="#3f3f46" gap={20} size={1} />
       </ReactFlow>
     </div>
   );

@@ -272,10 +272,10 @@ export function StatusGrid({ onSelectJob }: StatusGridProps) {
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
-                        variant="ghost"
-                        size="xs"
+                        variant="outline"
+                        size="sm"
                         aria-label={`Run ${job.name} now`}
-                        className="ml-auto text-zinc-400 hover:text-zinc-200"
+                        className="ml-auto bg-zinc-900/50 hover:bg-zinc-800 border-zinc-700/50 text-zinc-300 hover:text-zinc-100 transition-all hover:scale-105 active:scale-95 shadow-sm hover:shadow-[0_0_15px_rgba(255,255,255,0.05)] h-7 px-3 text-xs"
                         disabled={runMutation.isPending || !canRun}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -284,10 +284,10 @@ export function StatusGrid({ onSelectJob }: StatusGridProps) {
                         }}
                       >
                         {runMutation.isSuccess &&
-                        runMutation.variables?.id === job.id ? (
+                          runMutation.variables?.id === job.id ? (
                           <span className="text-emerald-400 text-xs">Triggered</span>
                         ) : runMutation.isPending &&
-                        runMutation.variables?.id === job.id ? (
+                          runMutation.variables?.id === job.id ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
                           <Play className="h-3.5 w-3.5" />

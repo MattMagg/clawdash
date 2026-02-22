@@ -1,9 +1,8 @@
 "use client";
 
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
 import { useQuery } from "@tanstack/react-query";
 import { useTRPC } from "@/lib/trpc/react";
+import { CodeBlock } from "@/components/ui/code-block";
 
 export function ConfigViewer() {
   const trpc = useTRPC();
@@ -32,19 +31,8 @@ export function ConfigViewer() {
   const json = JSON.stringify(data, null, 2);
 
   return (
-    <div className="overflow-auto rounded-lg border border-zinc-800 bg-zinc-950">
-      <SyntaxHighlighter
-        language="json"
-        style={vscDarkPlus}
-        customStyle={{
-          margin: 0,
-          padding: "1rem",
-          background: "transparent",
-          fontSize: "0.8125rem",
-        }}
-      >
-        {json}
-      </SyntaxHighlighter>
+    <div className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-950/50 shadow-inner ring-1 ring-inset ring-white/5">
+      <CodeBlock language="json" value={json} className="border-0 bg-transparent rounded-none shadow-none" />
     </div>
   );
 }

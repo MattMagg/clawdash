@@ -31,7 +31,7 @@ export function RecentAlerts() {
   );
 
   return (
-    <Card className="border-zinc-800 bg-zinc-900">
+    <Card className="group relative overflow-hidden bg-zinc-900/80 border-zinc-800 ring-1 ring-inset ring-white/5 transition-all duration-300 hover:bg-zinc-800/80 hover:ring-white/10 hover:shadow-[0_0_15px_rgba(255,255,255,0.03)] h-full">
       <CardHeader>
         <CardTitle className="text-sm font-medium text-zinc-400">
           Recent Alerts

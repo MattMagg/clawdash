@@ -23,7 +23,9 @@ Welcome to the **Claw Dash** repository. This is a Next.js App Router-based appl
 
 - **Language:** TypeScript and React.
 - **Components:** Use `PascalCase` for React components and name files using `kebab-case.tsx` (e.g., `gateway-diagnostics.tsx`).
-- **Styling:** Use Tailwind CSS utility classes and `shadcn/ui` foundation. Avoid raw `style` attributes where possible.
+- **Styling:** Use Tailwind CSS utility classes and `shadcn/ui` foundation. Avoid raw `style` attributes where possible. Favor premium micro-interactions (e.g., `ring-inset`, `hover:bg-zinc-800/50`) over harsh shadows in dark mode.
+- **Empty & Error States:** Use the `EmptyState` component (with Lucide icons) for map/filter empty results instead of plain text.
+- **Code & Payloads:** Use the `CodeBlock` component (via `react-syntax-highlighter`) for rendering JSON configurations or raw string payloads instead of basic `<pre>` tags.
 - **State & Routing:** Rely on `@tanstack/react-query` and `@trpc/react-query` for API fetching and server state synchronization.
 - **Gateway Methods:** Use **dot notation** explicitly, e.g., `agents.list` instead of `agents:list`.
 

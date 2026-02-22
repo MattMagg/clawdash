@@ -34,7 +34,7 @@ export function HealthCards() {
   return (
     <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
       {/* Gateway Status */}
-      <Card className="border-zinc-800 bg-zinc-900">
+      <Card className="group relative overflow-hidden bg-zinc-900/80 border-zinc-800 ring-1 ring-inset ring-white/5 transition-all duration-300 hover:bg-zinc-800/80 hover:ring-white/10 hover:shadow-[0_0_15px_rgba(255,255,255,0.03)]">
         <CardHeader className="pb-0">
           <CardTitle className="text-xs font-medium text-zinc-400">
             Gateway
@@ -56,7 +56,7 @@ export function HealthCards() {
       </Card>
 
       {/* Server Version */}
-      <Card className="border-zinc-800 bg-zinc-900">
+      <Card className="group relative overflow-hidden bg-zinc-900/80 border-zinc-800 ring-1 ring-inset ring-white/5 transition-all duration-300 hover:bg-zinc-800/80 hover:ring-white/10 hover:shadow-[0_0_15px_rgba(255,255,255,0.03)]">
         <CardHeader className="pb-0">
           <CardTitle className="text-xs font-medium text-zinc-400">
             Version
@@ -74,7 +74,7 @@ export function HealthCards() {
       </Card>
 
       {/* Uptime */}
-      <Card className="border-zinc-800 bg-zinc-900">
+      <Card className="group relative overflow-hidden bg-zinc-900/80 border-zinc-800 ring-1 ring-inset ring-white/5 transition-all duration-300 hover:bg-zinc-800/80 hover:ring-white/10 hover:shadow-[0_0_15px_rgba(255,255,255,0.03)]">
         <CardHeader className="pb-0">
           <CardTitle className="text-xs font-medium text-zinc-400">
             Uptime
@@ -94,7 +94,7 @@ export function HealthCards() {
       </Card>
 
       {/* Agents */}
-      <Card className="border-zinc-800 bg-zinc-900">
+      <Card className="group relative overflow-hidden bg-zinc-900/80 border-zinc-800 ring-1 ring-inset ring-white/5 transition-all duration-300 hover:bg-zinc-800/80 hover:ring-white/10 hover:shadow-[0_0_15px_rgba(255,255,255,0.03)]">
         <CardHeader className="pb-0">
           <CardTitle className="text-xs font-medium text-zinc-400">
             Agents
@@ -112,7 +112,7 @@ export function HealthCards() {
       </Card>
 
       {/* Methods */}
-      <Card className="border-zinc-800 bg-zinc-900">
+      <Card className="group relative overflow-hidden bg-zinc-900/80 border-zinc-800 ring-1 ring-inset ring-white/5 transition-all duration-300 hover:bg-zinc-800/80 hover:ring-white/10 hover:shadow-[0_0_15px_rgba(255,255,255,0.03)]">
         <CardHeader className="pb-0">
           <CardTitle className="text-xs font-medium text-zinc-400">
             Methods
@@ -130,7 +130,7 @@ export function HealthCards() {
       </Card>
 
       {/* Events */}
-      <Card className="border-zinc-800 bg-zinc-900">
+      <Card className="group relative overflow-hidden bg-zinc-900/80 border-zinc-800 ring-1 ring-inset ring-white/5 transition-all duration-300 hover:bg-zinc-800/80 hover:ring-white/10 hover:shadow-[0_0_15px_rgba(255,255,255,0.03)]">
         <CardHeader className="pb-0">
           <CardTitle className="text-xs font-medium text-zinc-400">
             Events

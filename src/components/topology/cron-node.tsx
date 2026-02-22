@@ -16,20 +16,24 @@ function CronNodeComponent({ data }: NodeProps & { data: CronNodeData }) {
   return (
     <div
       className={cn(
-        "rounded-full border bg-zinc-900 px-3 py-1.5 shadow-md",
+        "relative flex items-center gap-2 rounded-full border bg-zinc-900/90 px-3 py-1.5 shadow-md backdrop-blur-sm ring-1 ring-inset ring-white/5 transition-all hover:bg-zinc-800",
         status === "error"
-          ? "border-red-600 bg-red-950/30"
+          ? "border-red-500/50 bg-red-950/30 ring-red-500/20 shadow-[0_0_10px_rgba(239,68,68,0.2)]"
           : status === "timeout"
-            ? "border-yellow-600"
-            : "border-zinc-700"
+            ? "border-yellow-500/50 bg-yellow-950/30 ring-yellow-500/20 shadow-[0_0_10px_rgba(234,179,8,0.2)]"
+            : "border-zinc-800/80"
       )}
       title={label}
     >
-      <Handle type="target" position={Position.Top} className="!bg-zinc-600 !w-2 !h-2" />
+      <Handle type="target" position={Position.Top} className="!bg-zinc-600 !w-2 !h-2 opacity-0" />
+      <span className="relative flex h-2 w-2 shrink-0">
+        <span className={cn("absolute inline-flex h-full w-full animate-ping rounded-full opacity-75", status === "error" ? "bg-red-400" : status === "timeout" ? "bg-yellow-400" : "bg-emerald-400")} />
+        <span className={cn("relative inline-flex h-2 w-2 rounded-full", status === "error" ? "bg-red-500" : status === "timeout" ? "bg-yellow-500" : "bg-emerald-500")} />
+      </span>
       <span
         className={cn(
-          "text-xs",
-          status === "error" ? "text-red-400" : "text-zinc-400"
+          "text-xs font-medium",
+          status === "error" ? "text-red-400" : "text-zinc-300"
         )}
       >
         {label.length > 20 ? label.slice(0, 18) + "…" : label}

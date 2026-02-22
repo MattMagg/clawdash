@@ -3,6 +3,8 @@
 import { useTRPC } from "@/lib/trpc/react";
 import { useQuery } from "@tanstack/react-query";
 import { EventCard } from "./event-card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Activity } from "lucide-react";
 import type { FilterState } from "./filters";
 
 interface EventFeedProps {
@@ -34,11 +36,10 @@ export function EventFeed({ filters }: EventFeedProps) {
         <span className="text-xs text-zinc-500">
           {isLoading
             ? "Loading..."
-            : `${events.length} event${events.length !== 1 ? "s" : ""}${
-                data?.meta.totalBuffered
-                  ? ` (${data.meta.totalBuffered} buffered)`
-                  : ""
-              }`}
+            : `${events.length} event${events.length !== 1 ? "s" : ""}${data?.meta.totalBuffered
+              ? ` (${data.meta.totalBuffered} buffered)`
+              : ""
+            }`}
         </span>
       </div>
 
@@ -55,9 +56,11 @@ export function EventFeed({ filters }: EventFeedProps) {
       )}
 
       {!isLoading && events.length === 0 && (
-        <div className="rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-8 text-center text-sm text-zinc-500">
-          No events captured yet. Events will appear as the gateway emits them.
-        </div>
+        <EmptyState
+          icon={Activity}
+          title="No events captured yet"
+          description="Events will appear here in real-time as the OpenClaw gateway emits them."
+        />
       )}
 
       {events.map((event) => (

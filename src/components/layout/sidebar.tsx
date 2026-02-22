@@ -36,10 +36,10 @@ export function Sidebar() {
               key={item.href}
               href={item.href}
               className={cn(
-                "relative flex h-10 items-center gap-3 rounded-md px-2.5 text-sm font-medium transition-colors",
+                "group/item relative flex h-10 items-center gap-3 rounded-md px-2.5 text-sm font-medium transition-all duration-300",
                 isActive
-                  ? "bg-zinc-800 text-zinc-50"
-                  : "text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200"
+                  ? "bg-zinc-800/80 text-zinc-50 shadow-[0_0_15px_rgba(255,255,255,0.05)] ring-1 ring-white/10"
+                  : "text-zinc-400 hover:bg-zinc-800/40 hover:text-zinc-200 hover:ring-1 hover:ring-inset hover:ring-white/5"
               )}
             >
               <item.icon className="h-5 w-5 shrink-0" />

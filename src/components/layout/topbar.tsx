@@ -46,21 +46,28 @@ export function Topbar() {
         Claw Dash
       </span>
 
-      <div className="flex items-center gap-2">
-        <span className="relative flex h-2.5 w-2.5">
-          {pulse && (
+      <div className="flex items-center gap-4">
+        <div className="hidden sm:flex items-center gap-1.5 text-xs text-zinc-500 bg-zinc-900/50 px-2.5 py-1 rounded-md border border-zinc-800/80 shadow-inner">
+          <kbd className="font-sans text-[10px] font-medium tracking-widest text-zinc-300 bg-zinc-800 px-1.5 py-0.5 rounded opacity-80">⌘K</kbd>
+          <span>Search</span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="relative flex h-2.5 w-2.5">
+            {pulse && (
+              <span
+                className={cn(
+                  "absolute inline-flex h-full w-full animate-ping rounded-full opacity-75",
+                  color
+                )}
+              />
+            )}
             <span
-              className={cn(
-                "absolute inline-flex h-full w-full animate-ping rounded-full opacity-75",
-                color
-              )}
+              className={cn("relative inline-flex h-2.5 w-2.5 rounded-full", color)}
             />
-          )}
-          <span
-            className={cn("relative inline-flex h-2.5 w-2.5 rounded-full", color)}
-          />
-        </span>
-        <span className="text-xs text-zinc-400">{label}</span>
+          </span>
+          <span className="text-xs text-zinc-400">{label}</span>
+        </div>
       </div>
     </header>
   );

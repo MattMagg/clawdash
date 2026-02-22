@@ -1,6 +1,8 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
+import { CodeBlock } from "@/components/ui/code-block";
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface EventCardProps {
@@ -46,9 +48,9 @@ export function EventCard({ event }: EventCardProps) {
   return (
     <div
       className={cn(
-        "flex flex-col gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-3",
-        event.severity === "error" && "border-red-900/50",
-        event.severity === "warning" && "border-amber-900/30"
+        "flex flex-col gap-1.5 rounded-lg border border-zinc-800/80 bg-zinc-900/80 px-4 py-3 shadow-sm transition-all hover:bg-zinc-800/90 hover:border-zinc-700 relative overflow-hidden ring-1 ring-inset ring-white/5 backdrop-blur-sm",
+        event.severity === "error" && "border-red-900/50 shadow-[inset_0_0_20px_rgba(220,38,38,0.05)] ring-red-500/10",
+        event.severity === "warning" && "border-amber-900/30 shadow-[inset_0_0_20px_rgba(217,119,6,0.05)] ring-amber-500/10"
       )}
     >
       <div className="flex items-center gap-2">
@@ -78,11 +80,21 @@ export function EventCard({ event }: EventCardProps) {
         </span>
       </div>
 
-      {/* Payload preview */}
+      {/* Payload accordion */}
       {payloadPreview && (
-        <p className="truncate font-mono text-xs text-zinc-500">
-          {payloadPreview}
-        </p>
+        <details className="group/accordion mt-2">
+          <summary className="flex cursor-pointer items-center gap-1.5 w-fit text-xs text-zinc-500 hover:text-zinc-300 font-medium transition-colors select-none outline-none focus-visible:ring-1 focus-visible:ring-zinc-600 rounded">
+            <ChevronRight className="h-3.5 w-3.5 transition-transform duration-200 group-open/accordion:rotate-90" />
+            View Payload
+          </summary>
+          <div className="mt-3 pl-2 border-l border-zinc-800/50 animate-in fade-in slide-in-from-top-2 duration-200 ease-out">
+            <CodeBlock
+              language="json"
+              value={JSON.stringify(event.payload, null, 2)}
+              className="bg-zinc-950/50 border-zinc-800/40"
+            />
+          </div>
+        </details>
       )}
     </div>
   );

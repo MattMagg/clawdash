@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface SessionOrigin {
@@ -167,15 +169,20 @@ export function SessionList({ sessions, agents, isLoading, initialAgentFilter }:
             )}
             {!isLoading && paged.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-3 py-8 text-center text-zinc-500">
-                  No sessions found
+                <td colSpan={6} className="p-4">
+                  <EmptyState
+                    icon={Inbox}
+                    title="No sessions found"
+                    description="There are no active sessions matching your current filters."
+                    className="border-none bg-transparent min-h-[300px]"
+                  />
                 </td>
               </tr>
             )}
             {paged.map((s) => (
               <tr
                 key={s.key}
-                className="border-b border-zinc-800/50 hover:bg-zinc-800/30 transition-colors"
+                className="group border-b border-zinc-800/50 transition-all hover:bg-zinc-800/40 border-l-[3px] border-l-transparent hover:border-l-zinc-500"
               >
                 <td className="px-3 py-2">
                   <Link
