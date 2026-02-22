@@ -16,12 +16,12 @@ function CronNodeComponent({ data }: NodeProps & { data: CronNodeData }) {
   return (
     <div
       className={cn(
-        "relative flex items-center gap-2 rounded-full border bg-zinc-900/90 px-3 py-1.5 shadow-md backdrop-blur-sm ring-1 ring-inset ring-white/5 transition-all hover:bg-zinc-800",
+        "relative flex items-center gap-2 rounded-full border bg-zinc-900/60 px-3 py-1.5 shadow-md backdrop-blur-xl ring-1 ring-inset ring-white/10 transition-all hover:bg-zinc-800/80",
         status === "error"
-          ? "border-red-500/50 bg-red-950/30 ring-red-500/20 shadow-[0_0_10px_rgba(239,68,68,0.2)]"
+          ? "border-red-500/50 bg-red-950/40 ring-red-500/20 shadow-[0_0_15px_rgba(239,68,68,0.25)]"
           : status === "timeout"
-            ? "border-yellow-500/50 bg-yellow-950/30 ring-yellow-500/20 shadow-[0_0_10px_rgba(234,179,8,0.2)]"
-            : "border-zinc-800/80"
+            ? "border-yellow-500/50 bg-yellow-950/40 ring-yellow-500/20 shadow-[0_0_15px_rgba(234,179,8,0.25)]"
+            : "border-zinc-700/80 shadow-[0_0_15px_rgba(255,255,255,0.03)]"
       )}
       title={label}
     >

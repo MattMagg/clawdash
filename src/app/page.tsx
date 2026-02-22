@@ -60,7 +60,7 @@ export default function Home() {
   return (
     <div className="flex flex-col gap-6">
       {/* System Health */}
-      <section>
+      <section className="animate-in fade-in slide-in-from-bottom-4 duration-700">
         <h2 className="mb-3 text-sm font-medium text-zinc-400">
           System Health
         </h2>
@@ -69,7 +69,7 @@ export default function Home() {
 
       {/* Topology Graph */}
       {agentsError && (
-        <section>
+        <section className="animate-in fade-in slide-in-from-bottom-4 duration-700 delay-100 fill-mode-both">
           <QueryError
             error={agentsErr}
             label="agents"
@@ -77,7 +77,7 @@ export default function Home() {
           />
         </section>
       )}
-      <section>
+      <section className="animate-in fade-in slide-in-from-bottom-4 duration-700 delay-100 fill-mode-both">
         <h2 className="mb-3 text-sm font-medium text-zinc-400">Topology</h2>
         {agents.length > 0 ? (
           <SystemGraph
@@ -95,12 +95,12 @@ export default function Home() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Active Sessions */}
-        <section>
+        <section className="animate-in fade-in slide-in-from-bottom-4 duration-700 delay-200 fill-mode-both">
           <ActiveSessions />
         </section>
 
         {/* Recent Alerts */}
-        <section>
+        <section className="animate-in fade-in slide-in-from-bottom-4 duration-700 delay-300 fill-mode-both">
           <RecentAlerts />
         </section>
       </div>
