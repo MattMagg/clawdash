@@ -40,28 +40,183 @@ export interface ApprovalPayload {
   resolution?: "approved" | "rejected";
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseToolArguments(value: unknown): Record<string, unknown> {
+  if (isRecord(value)) return value;
+  if (typeof value !== "string") return {};
+
+  try {
+    const parsed = JSON.parse(value);
+    return isRecord(parsed) ? parsed : { raw: parsed };
+  } catch {
+    return { raw: value };
+  }
+}
+
+function parseDelegationStatus(value: unknown): DelegationPayload["status"] {
+  const status = typeof value === "string" ? value.toLowerCase() : "";
+  if (status.includes("complete") || status.includes("done") || status.includes("finish")) {
+    return "completed";
+  }
+  if (status.includes("spin") || status.includes("pending") || status.includes("start")) {
+    return "spinning_up";
+  }
+  return "active";
+}
+
+function parseApprovalResolution(value: unknown): ApprovalPayload["resolution"] {
+  const normalized = typeof value === "string" ? value.toLowerCase() : "";
+  if (["approved", "approve", "accepted", "allow", "allowed", "ok"].includes(normalized)) {
+    return "approved";
+  }
+  if (["rejected", "reject", "denied", "deny", "blocked"].includes(normalized)) {
+    return "rejected";
+  }
+  return undefined;
+}
+
 /**
  * Parses raw message content into an array of structured ParsedEvents.
  */
 export function parseEvents(content: unknown, fallbackId: string = Math.random().toString(36).slice(2)): ParsedEvent[] {
   const events: ParsedEvent[] = [];
+  let textEventCounter = 0;
+
+  const parseObjectEvent = (obj: Record<string, unknown>, idx: number) => {
+    if (obj.type === "tool_use") {
+      events.push({
+        id: (obj.id as string) || `${fallbackId}-tool-${idx}`,
+        type: "tool_call",
+        payload: {
+          toolName: obj.name as string,
+          arguments: (obj.input as Record<string, unknown>) || {},
+        } as ToolCallPayload
+      });
+      return;
+    }
+
+    if (obj.type === "tool_result") {
+      events.push({
+        id: (obj.tool_use_id as string) || `${fallbackId}-result-${idx}`,
+        type: "tool_result",
+        payload: {
+          result: obj.content || obj,
+        } as ToolCallPayload
+      });
+      return;
+    }
+
+    if ("text" in obj) {
+      parseTextWithThoughts(String(obj.text));
+      return;
+    }
+
+    if ("tool_calls" in obj && Array.isArray(obj.tool_calls)) {
+      (obj.tool_calls as Array<Record<string, unknown>>).forEach((tc: Record<string, unknown>, tcIdx: number) => {
+        const fn = tc.function as Record<string, unknown> | undefined;
+        events.push({
+          id: (tc.id as string) || `${fallbackId}-tool-${idx}-${tcIdx}`,
+          type: "tool_call",
+          payload: {
+            toolName: (fn?.name as string) || "unknown",
+            arguments: parseToolArguments(fn?.arguments)
+          } as ToolCallPayload
+        });
+      });
+      return;
+    }
+
+    const maybeDelegationType = typeof obj.type === "string"
+      && ["delegation", "delegate", "sub_agent_delegation", "agent_delegation"].includes(obj.type.toLowerCase());
+    const hasDelegationFields = "agentId" in obj || "agent_id" in obj || "roleDescription" in obj || "role" in obj;
+
+    if (maybeDelegationType || hasDelegationFields) {
+      const nestedSource = Array.isArray(obj.nestedEvents)
+        ? obj.nestedEvents
+        : Array.isArray(obj.events)
+          ? obj.events
+          : undefined;
+
+      const nestedEvents = nestedSource ? parseEvents(nestedSource, `${fallbackId}-delegation-${idx}`) : undefined;
+      const delegationPayload: DelegationPayload = {
+        agentId: String(obj.agentId ?? obj.agent_id ?? obj.agent ?? "unknown-agent"),
+        roleDescription: String(obj.roleDescription ?? obj.role_description ?? obj.role ?? ""),
+        status: parseDelegationStatus(obj.status),
+        handoffSummary: obj.handoffSummary != null
+          ? String(obj.handoffSummary)
+          : obj.handoff_summary != null
+            ? String(obj.handoff_summary)
+            : obj.summary != null
+              ? String(obj.summary)
+              : undefined,
+        nestedEvents,
+      };
+
+      events.push({
+        id: (obj.id as string) || `${fallbackId}-delegation-${idx}`,
+        type: "delegation",
+        payload: delegationPayload
+      });
+      return;
+    }
+
+    const maybeApprovalType = typeof obj.type === "string"
+      && [
+        "approval",
+        "approval_req",
+        "approval_request",
+        "exec.approval.requested",
+        "exec.approval.resolved"
+      ].includes(obj.type.toLowerCase());
+    const hasApprovalFields = "actionDescription" in obj || "action" in obj || "resolution" in obj || "approval" in obj;
+
+    if (maybeApprovalType || hasApprovalFields) {
+      const resolution = parseApprovalResolution(obj.resolution ?? obj.status ?? obj.decision ?? obj.result);
+      const approvalPayload: ApprovalPayload = {
+        actionDescription: String(
+          obj.actionDescription
+            ?? obj.action_description
+            ?? obj.action
+            ?? obj.description
+            ?? "Approval required"
+        ),
+        resolution,
+      };
+
+      events.push({
+        id: (obj.id as string) || `${fallbackId}-approval-${idx}`,
+        type: "approval",
+        payload: approvalPayload
+      });
+      return;
+    }
+
+    events.push({
+      id: `${fallbackId}-unknown-${idx}`,
+      type: "unknown",
+      payload: obj
+    });
+  };
 
   const parseTextWithThoughts = (text: string) => {
     const parts = text.split(/(<think>[\s\S]*?<\/think>)/g);
-    for (let i = 0; i < parts.length; i++) {
-      const part = parts[i];
+    for (const part of parts) {
       if (!part) continue;
+      const currentIndex = textEventCounter++;
       if (part.startsWith("<think>") && part.endsWith("</think>")) {
         // Push the thought
         const thoughtText = part.slice(7, -8).trim();
         events.push({
-          id: `${fallbackId}-thought-${i}`,
+          id: `${fallbackId}-thought-${currentIndex}`,
           type: "thought",
           payload: { rawText: thoughtText } as ThoughtPayload
         });
       } else if (part.trim()) {
         events.push({
-          id: `${fallbackId}-text-${i}`,
+          id: `${fallbackId}-text-${currentIndex}`,
           type: "text",
           payload: part
         });
@@ -80,64 +235,15 @@ export function parseEvents(content: unknown, fallbackId: string = Math.random()
     content.forEach((block, idx) => {
       if (typeof block === "string") {
         parseTextWithThoughts(block);
-      } else if (block && typeof block === "object") {
-        const obj = block as Record<string, unknown>;
-        if (obj.type === "tool_use") {
-          events.push({
-            id: (obj.id as string) || `${fallbackId}-tool-${idx}`,
-            type: "tool_call",
-            payload: {
-              toolName: obj.name as string,
-              arguments: (obj.input as Record<string, unknown>) || {},
-            } as ToolCallPayload
-          });
-        } else if (obj.type === "tool_result") {
-          events.push({
-            id: (obj.tool_use_id as string) || `${fallbackId}-result-${idx}`,
-            type: "tool_result",
-            payload: {
-              result: obj.content || obj,
-            } as ToolCallPayload
-          });
-        } else if ("text" in obj) {
-          parseTextWithThoughts(String(obj.text));
-        } else if ("tool_calls" in obj && Array.isArray(obj.tool_calls)) {
-          (obj.tool_calls as Array<Record<string, unknown>>).forEach((tc: Record<string, unknown>, tcIdx: number) => {
-            const fn = tc.function as Record<string, unknown> | undefined;
-            events.push({
-              id: (tc.id as string) || `${fallbackId}-tool-${idx}-${tcIdx}`,
-              type: "tool_call",
-              payload: {
-                toolName: (fn?.name as string) || "unknown",
-                arguments: typeof fn?.arguments === 'string'
-                  ? JSON.parse(fn.arguments)
-                  : (fn?.arguments as Record<string, unknown>) || {}
-              } as ToolCallPayload
-            });
-          });
-        } else {
-          events.push({
-            id: `${fallbackId}-unknown-${idx}`,
-            type: "unknown",
-            payload: block
-          });
-        }
+      } else if (isRecord(block)) {
+        parseObjectEvent(block, idx);
       }
     });
     return events;
   }
 
-  if (typeof content === "object") {
-    const obj = content as Record<string, unknown>;
-    if ("text" in obj) {
-      parseTextWithThoughts(String(obj.text));
-      return events;
-    }
-    events.push({
-      id: `${fallbackId}-unknown`,
-      type: "unknown",
-      payload: content
-    });
+  if (isRecord(content)) {
+    parseObjectEvent(content, 0);
     return events;
   }
 

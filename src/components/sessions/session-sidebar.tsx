@@ -56,7 +56,7 @@ export function SessionSidebar({ sessions, isLoading }: SessionSidebarProps) {
       );
     }
     // Sort by most recent
-    return list.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+    return [...list].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
   }, [sessions, search]);
 
   return (
