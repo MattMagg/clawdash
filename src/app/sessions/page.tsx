@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "@/lib/trpc/react";
 import { useGatewayHealth } from "@/hooks/use-gateway-health";
 import { Button } from "@/components/ui/button";
-import { MessageSquarePlus, Paperclip, ChevronDown, Check, X } from "lucide-react";
+import { MessageSquarePlus, Paperclip, ChevronDown, X } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 
 export default function NewSessionPage() {
@@ -251,8 +251,8 @@ export default function NewSessionPage() {
                       onClick={() => setThinkingLevel(level)}
                       disabled={sendMutation.isPending}
                       className={`flex h-7 items-center px-3 rounded-md text-xs font-medium transition-all ${thinkingLevel === level
-                          ? "bg-indigo-500/20 text-indigo-300 ring-1 ring-indigo-500/30"
-                          : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/50"
+                        ? "bg-indigo-500/20 text-indigo-300 ring-1 ring-indigo-500/30"
+                        : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/50"
                         }`}
                     >
                       {level === "" ? "Default" : level.charAt(0).toUpperCase() + level.slice(1)}

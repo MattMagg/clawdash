@@ -3,6 +3,7 @@ import next from "next";
 import { parse } from "url";
 import { getGateway } from "./src/lib/gateway";
 import { getCollector } from "./src/lib/collector";
+import { getChatStreamBroker } from "./src/lib/chat-stream-broker";
 
 const port = parseInt(process.env.CLAW_DASH_PORT || "3939", 10);
 const dev = process.env.NODE_ENV !== "production";
@@ -14,6 +15,7 @@ app.prepare().then(() => {
   // Initialize gateway connection before accepting requests
   const gateway = getGateway();
   const collector = getCollector();
+  const chatBroker = getChatStreamBroker();
 
   gateway.on("connected", (hello) => {
     console.log(
@@ -32,6 +34,13 @@ app.prepare().then(() => {
   // Feed all gateway events into the activity collector
   gateway.on("event", (data: { event: string; payload: unknown }) => {
     collector.push(data.event, data.payload);
+  });
+
+  // Feed chat events into the streaming broker for SSE subscribers
+  gateway.on("event:chat", (payload: unknown) => {
+    if (payload && typeof payload === "object" && "sessionKey" in payload) {
+      chatBroker.publish(payload as import("./src/lib/gateway/types").ChatEvent);
+    }
   });
 
   createServer((req, res) => {

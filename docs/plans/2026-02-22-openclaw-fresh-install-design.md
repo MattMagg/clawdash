@@ -55,6 +55,21 @@ Based on [Configuration Reference](https://docs.openclaw.ai/gateway/configuratio
 
 Per security docs: loopback binding keeps Control UI inaccessible from the network. Port 18789 is the documented default. v2026.2.21 now sets security headers on gateway HTTP responses automatically.
 
+**Device auth bypass** (required for Node.js Control UI clients like Claw Dash):
+
+```json5
+{
+  "gateway": {
+    "controlUi": {
+      "allowInsecureAuth": true,
+      "dangerouslyDisableDeviceAuth": true
+    }
+  }
+}
+```
+
+v2026.2.21 requires WebCrypto device identity for Control UI connections. Node.js WebSocket clients (Claw Dash, probes) cannot provide device identity — they lack browser WebCrypto context. `dangerouslyDisableDeviceAuth` disables this check. Safe on loopback with token auth. `allowInsecureAuth` alone has known bugs ([#1679](https://github.com/openclaw/openclaw/issues/1679), [#2248](https://github.com/openclaw/openclaw/issues/2248)) — both flags are needed.
+
 ### Exec
 
 ```json5

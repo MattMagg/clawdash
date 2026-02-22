@@ -1,12 +1,16 @@
 "use client";
 
-import { use } from "react";
+import { use, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTRPC } from "@/lib/trpc/react";
 import { SessionWorkspace } from "@/components/sessions/session-workspace";
 import { QueryError } from "@/components/ui/query-error";
 import Link from "next/link";
 import { unwrapSessions, unwrapMessages } from "@/lib/gateway/unwrap";
+import {
+  useSessionStream,
+  SessionStreamContext,
+} from "@/hooks/use-session-stream";
 
 export default function SessionWorkspacePage({
   params,
@@ -16,6 +20,12 @@ export default function SessionWorkspacePage({
   const { key } = use(params);
   const sessionKey = decodeURIComponent(key);
   const trpc = useTRPC();
+  const { state: streamState, dispatch: streamDispatch } =
+    useSessionStream(sessionKey);
+  const streamCtx = useMemo(
+    () => ({ state: streamState, dispatch: streamDispatch }),
+    [streamState, streamDispatch]
+  );
 
   // Load session metadata from sessions.list (includes label, derivedTitle)
   const { data: listData } = useQuery(
@@ -31,9 +41,16 @@ export default function SessionWorkspacePage({
     isError: historyError,
     error: historyErr,
     refetch: refetchHistory,
-  } = useQuery(
-    trpc.sessions.history.queryOptions({ sessionKey, limit: 500 })
-  );
+  } = useQuery({
+    ...trpc.sessions.history.queryOptions({ sessionKey, limit: 500 }),
+    refetchInterval: streamState.connected ? false : 5000,
+  });
+
+  useEffect(() => {
+    if (streamState.lastCompletedSeq > 0) {
+      refetchHistory();
+    }
+  }, [streamState.lastCompletedSeq, refetchHistory]);
 
   // Find this session from the list to get metadata
   const allSessions = unwrapSessions(listData);
@@ -93,10 +110,12 @@ export default function SessionWorkspacePage({
   const title = session?.label ?? session?.derivedTitle ?? session?.displayName ?? sessionKey;
 
   return (
-    <SessionWorkspace
-      session={(session ?? { key: sessionKey, label: title }) as never}
-      messages={messages as never[]}
-      isLoadingMessages={historyLoading}
-    />
+    <SessionStreamContext.Provider value={streamCtx}>
+      <SessionWorkspace
+        session={(session ?? { key: sessionKey, label: title }) as never}
+        messages={messages as never[]}
+        isLoadingMessages={historyLoading}
+      />
+    </SessionStreamContext.Provider>
   );
 }

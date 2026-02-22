@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Brain, ChevronRight, ChevronDown } from "lucide-react";
 import { ThoughtPayload } from "@/lib/normalize-content";
-import { cn } from "@/lib/utils";
+
 
 interface Props {
     payload: ThoughtPayload;

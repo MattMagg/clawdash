@@ -2,11 +2,11 @@ import { useState, useMemo } from "react";
 import { Transcript } from "./transcript";
 import { ConfigPanel } from "./config-panel";
 import { OrchestrationPanel } from "./orchestration-panel";
-import { ControlsBar } from "./controls-bar";
+import { Composer } from "./composer";
 import { cn } from "@/lib/utils";
-import { parseEvents, ToolCallPayload, DelegationPayload, ParsedEvent } from "@/lib/normalize-content";
+import { parseEvents, DelegationPayload, ParsedEvent } from "@/lib/normalize-content";
 import { CodeBlock } from "@/components/ui/code-block";
-import { Loader2, Wrench } from "lucide-react";
+import { Loader2, Layers, PanelRightClose, PanelRightOpen } from "lucide-react";
 
 interface Message {
   role: string;
@@ -53,11 +53,14 @@ type Tab = (typeof tabs)[number];
 function ActiveContextPanel({ activeContext }: { activeContext: ParsedEvent | null }) {
   if (!activeContext) {
     return (
-      <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-        <div className="text-zinc-500 mb-2">
-          <Wrench className="h-8 w-8 mx-auto opacity-20" />
+      <div className="flex h-full flex-col items-center justify-center p-8 text-center bg-zinc-950/30">
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-zinc-900/50 mb-4 ring-1 ring-zinc-800 shadow-inner">
+          <Layers className="h-8 w-8 text-zinc-500/50" />
         </div>
-        <p className="text-sm text-zinc-400">No active background operations.</p>
+        <h3 className="text-sm font-medium text-zinc-300 mb-1">No Active Context</h3>
+        <p className="text-xs text-zinc-500 leading-relaxed max-w-[200px]">
+          The agent is idle. Background operations, tool usage, and sub-agent delegations will appear here in real-time.
+        </p>
       </div>
     );
   }
@@ -99,6 +102,7 @@ export function SessionWorkspace({
   isLoadingMessages,
 }: SessionWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<Tab>("Context");
+  const [isContextVisible, setIsContextVisible] = useState(true);
 
   // T012: Derive currently active tool/delegation
   const activeContext = useMemo(() => {
@@ -109,15 +113,15 @@ export function SessionWorkspace({
     );
 
     // Find last tool call
-    const lastToolCall = allEvents.filter(e => e.type === "tool_call").pop();
+    const lastToolCall = allEvents.filter((e) => e.type === "tool_call").pop();
     if (lastToolCall) {
       // Check if there is a result for it
-      const hasResult = allEvents.some(e => e.type === "tool_result" && e.id === lastToolCall.id);
+      const hasResult = allEvents.some((e) => e.type === "tool_result" && e.id === lastToolCall.id);
       if (!hasResult) return lastToolCall;
     }
 
     // Alternatively, check last delegation 
-    const lastDelegation = allEvents.filter(e => e.type === "delegation").pop();
+    const lastDelegation = allEvents.filter((e) => e.type === "delegation").pop();
     if (lastDelegation && (lastDelegation.payload as DelegationPayload).status !== "completed") {
       return lastDelegation;
     }
@@ -128,21 +132,35 @@ export function SessionWorkspace({
   return (
     <div className="flex h-full w-full gap-0 overflow-hidden bg-zinc-950">
       {/* Transcript — left side */}
-      <div className="flex flex-1 min-w-0 flex-col border-r border-zinc-800">
+      <div className="flex flex-1 min-w-0 flex-col border-r border-zinc-800 transition-all duration-300">
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-zinc-800 bg-zinc-950 px-6">
           <div className="flex flex-col">
-            <h2 className="text-sm font-semibold text-zinc-100">{session.label ?? session.key}</h2>
-            <span className="text-[10px] text-zinc-500 font-mono">{session.key}</span>
+            <h2 className="text-sm font-semibold text-zinc-100 truncate max-w-md">
+              {session.label ?? session.derivedTitle ?? session.displayName ?? session.key}
+            </h2>
+            <span className="text-[10px] text-zinc-500 font-mono truncate max-w-md">{session.key}</span>
           </div>
+          <button
+            onClick={() => setIsContextVisible(!isContextVisible)}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 transition-colors"
+            title={isContextVisible ? "Hide Context Panel" : "Show Context Panel"}
+          >
+            {isContextVisible ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
+          </button>
         </div>
         <div className="flex-1 min-h-0 relative">
           <Transcript messages={messages} isLoading={isLoadingMessages} />
         </div>
-        <ControlsBar sessionKey={session.key} />
+        <Composer sessionKey={session.key} />
       </div>
 
       {/* Context panel — right side */}
-      <div className="w-80 shrink-0 flex flex-col bg-zinc-900/30">
+      <div
+        className={cn(
+          "shrink-0 flex flex-col bg-zinc-900/30 transition-all duration-300 ease-in-out border-l border-zinc-800/0",
+          isContextVisible ? "w-80 opacity-100" : "w-0 opacity-0 overflow-hidden border-none"
+        )}
+      >
         {/* Tabs */}
         <div className="flex h-10 items-center border-b border-zinc-800 bg-zinc-900/50 px-2 overflow-x-auto">
           {tabs.map((tab) => (

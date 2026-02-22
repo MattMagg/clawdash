@@ -44,6 +44,27 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/**
+ * Strip [[routing_tags]] from the beginning of text content.
+ * Gateway prepends tags like [[agent:main]] or [[routing:direct]] to payloads.
+ */
+function stripRoutingTags(text: string): string {
+  return text.replace(/^\[\[[^\]]*\]\]\s*/g, "");
+}
+
+/**
+ * Safely serialize a payload for the unknown event fallback.
+ * Prevents circular references or non-serializable values from crashing React.
+ */
+function safePayload(value: unknown): unknown {
+  try {
+    // Round-trip through JSON to strip non-serializable values
+    return JSON.parse(JSON.stringify(value));
+  } catch {
+    return { _raw: String(value) };
+  }
+}
+
 function parseToolArguments(value: unknown): Record<string, unknown> {
   if (isRecord(value)) return value;
   if (typeof value !== "string") return {};
@@ -110,7 +131,7 @@ export function parseEvents(content: unknown, fallbackId: string = Math.random()
     }
 
     if ("text" in obj) {
-      parseTextWithThoughts(String(obj.text));
+      parseTextWithThoughts(stripRoutingTags(String(obj.text)));
       return;
     }
 
@@ -197,12 +218,13 @@ export function parseEvents(content: unknown, fallbackId: string = Math.random()
     events.push({
       id: `${fallbackId}-unknown-${idx}`,
       type: "unknown",
-      payload: obj
+      payload: safePayload(obj),
     });
   };
 
   const parseTextWithThoughts = (text: string) => {
-    const parts = text.split(/(<think>[\s\S]*?<\/think>)/g);
+    const cleaned = stripRoutingTags(text);
+    const parts = cleaned.split(/(<think>[\s\S]*?<\/think>)/g);
     for (const part of parts) {
       if (!part) continue;
       const currentIndex = textEventCounter++;
@@ -233,17 +255,39 @@ export function parseEvents(content: unknown, fallbackId: string = Math.random()
 
   if (Array.isArray(content)) {
     content.forEach((block, idx) => {
-      if (typeof block === "string") {
-        parseTextWithThoughts(block);
-      } else if (isRecord(block)) {
-        parseObjectEvent(block, idx);
+      try {
+        if (typeof block === "string") {
+          parseTextWithThoughts(block);
+        } else if (isRecord(block)) {
+          parseObjectEvent(block, idx);
+        } else if (block != null) {
+          events.push({
+            id: `${fallbackId}-unknown-${idx}`,
+            type: "unknown",
+            payload: safePayload(block),
+          });
+        }
+      } catch {
+        events.push({
+          id: `${fallbackId}-unknown-${idx}`,
+          type: "unknown",
+          payload: safePayload(block),
+        });
       }
     });
     return events;
   }
 
   if (isRecord(content)) {
-    parseObjectEvent(content, 0);
+    try {
+      parseObjectEvent(content, 0);
+    } catch {
+      events.push({
+        id: `${fallbackId}-unknown-0`,
+        type: "unknown",
+        payload: safePayload(content),
+      });
+    }
     return events;
   }
 
