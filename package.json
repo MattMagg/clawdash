@@ -5,9 +5,9 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/openclaw/claw-dash.git"
+    "url": "https://github.com/MattMagg/clawdash.git"
   },
-  "homepage": "https://github.com/openclaw/claw-dash",
+  "homepage": "https://github.com/MattMagg/clawdash",
   "scripts": {
     "dev": "tsx server.ts",
     "build": "next build",

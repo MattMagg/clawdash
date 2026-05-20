@@ -6,6 +6,7 @@ The real-time control plane for [OpenClaw](https://github.com/openclaw). Monitor
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript)
 ![License](https://img.shields.io/badge/License-MIT-green)
+[![NHS Agentic Readiness](https://nothumansearch.ai/badge/xquik.com.svg)](https://nothumansearch.ai/site/xquik.com)
 
 ![Claw Dash Dashboard](docs/images/dashboard.png)
 
@@ -41,8 +42,8 @@ The real-time control plane for [OpenClaw](https://github.com/openclaw). Monitor
 ### Setup
 
 ```bash
-git clone https://github.com/openclaw/claw-dash.git
-cd claw-dash
+git clone https://github.com/MattMagg/clawdash.git
+cd clawdash
 npm install
 cp .env.example .env.local
 npm run dev
@@ -57,6 +58,16 @@ Open [http://localhost:3939](http://localhost:3939) in your browser.
 | `OPENCLAW_GATEWAY_URL` | `ws://127.0.0.1:18789` | WebSocket URL of the OpenClaw gateway |
 | `OPENCLAW_GATEWAY_TOKEN` | *(auto-resolved)* | Auth token. Falls back to `GATEWAY_AUTH_TOKEN` in `~/.openclaw/.env` |
 | `CLAW_DASH_PORT` | `3939` | Port for the Claw Dash server |
+
+### Optional Plugin Smoke Test
+
+To verify that Claw Dash shows real plugin skills, session activity, tool calls, and approval-gated actions, install TweetClaw in the connected OpenClaw gateway:
+
+```bash
+openclaw plugins install @xquik/tweetclaw
+```
+
+TweetClaw gives the dashboard concrete X/Twitter automation workflows to observe: search tweets, search tweet replies, follower export, user lookup, media download, monitor tweets, webhooks, giveaway draws, and approval-reviewed post tweets or post tweet replies. Keep the Xquik API key in OpenClaw plugin config or your local secret store, not in Claw Dash files.
 
 ## Commands
 
